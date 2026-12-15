@@ -87,6 +87,21 @@
   </div>
 </div>
 
+<div class="modal" id="zFotoModal">
+  <div class="modal-ic">
+    <strong>📷 Z Raporu Kaydet</strong>
+    <img id="zFotoOnizleme" src="" style="max-width:100%;max-height:180px;object-fit:contain;border-radius:8px;background:#0b141a;">
+    <label style="font-size:12px;color:var(--muted);">Tarih (varsayılan: dün)</label>
+    <input id="inpZTarih" type="date" style="color-scheme:dark;">
+    <label style="font-size:12px;color:var(--muted);">Z Raporu Tutarı (₺)</label>
+    <input id="inpZTutar" type="text" inputmode="decimal" placeholder="Örn: 17.335,00">
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="onay" onclick="zFotoGonder()">✅ Kaydet ve Yükle</button>
+      <button class="iptal" onclick="zFotoKapat()">İptal</button>
+    </div>
+  </div>
+</div>
+
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
@@ -413,45 +428,16 @@ function gorselKucult(file, maxBoyut = 1600, kalite = 0.78) {
   });
 }
 
+let _hazirZFoto = null;
+
+function zFotoKapat() {
+  zFotoModal.classList.remove('acik');
+  _hazirZFoto = null;
+}
+
 async function zFotoIslendi(e) {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
-  const now = new Date();
-  const bugunTr = `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
-  const aciklama = (prompt('Z Raporu açıklaması (ör. 29/11/2026 - 17.335.00):', `${bugunTr} - `) || '').trim();
-  if (!aciklama) return;
-
-  // "29/11/2026  -  17.335.00" veya sadece tarih ("29/11/2026") destekle
-  let tarihIso = null, zVeri = null;
-  const zm = aciklama.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})\s*[-–—:|]\s*([\d][\d.,]*)/);
-  if (zm) {
-    const d = +zm[1], mo = +zm[2], y = +zm[3];
-    const dt = new Date(Date.UTC(y, mo - 1, d));
-    const tutar = parseTutar(zm[4]);
-    if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && tutar && tutar > 0) {
-      tarihIso = `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      zVeri = {
-        serial: toSerial(y, mo, d),
-        tutar,
-        sayfa: `${AYLAR[mo - 1]} ${y}`,
-        tarihYazi: `${String(d).padStart(2,'0')}.${String(mo).padStart(2,'0')}.${y}`
-      };
-    }
-  }
-  if (!tarihIso) {
-    const dm = aciklama.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
-    if (dm) {
-      const d = +dm[1], mo = +dm[2], y = +dm[3];
-      const dt = new Date(Date.UTC(y, mo - 1, d));
-      if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d) {
-        tarihIso = `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-      }
-    }
-  }
-  if (!tarihIso) {
-    balonEkle('bot', '⚠️ Açıklamada geçerli tarih bulunamadı. Örnek: 29/11/2026 - 17.335.00');
-    return;
-  }
 
   const b = balonEkle('bot', '⏳ Fotoğraf hazırlanıyor...');
   try {
@@ -459,31 +445,62 @@ async function zFotoIslendi(e) {
     const base64 = dataUrl.split(',')[1];
     b.remove();
 
-    const id = 'zf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
-    window._bekleyen = window._bekleyen || {};
-    window._bekleyen[id] = {
-      id,
-      tip: 'zfoto',
-      veri: Object.assign({ tarihIso, base64, mimeType: 'image/jpeg' }, zVeri || {}),
-      ham: aciklama
-    };
+    // Varsayilan tarih: DUN (bir onceki gun, YYYY-AA-GG)
+    const dun = new Date();
+    dun.setDate(dun.getDate() - 1);
+    const dunIso = `${dun.getFullYear()}-${String(dun.getMonth()+1).padStart(2,'0')}-${String(dun.getDate()).padStart(2,'0')}`;
 
-    const ozetSatir = zVeri
-      ? `<div>🧾 <strong>${zVeri.tarihYazi} — ${zVeri.tutar.toLocaleString('tr-TR')} ₺</strong> (sayfa: "${zVeri.sayfa}")</div>`
-      : `<div>ℹ️ Sadece fotoğraf yüklenecek (tutar girilmedi)</div>`;
-
-    balonEkle('bot', 'Z Raporu ve fotoğrafı hazır:', `<div class="onizleme" id="${id}">
-      <img src="${dataUrl}" style="max-width:100%;max-height:220px;border-radius:8px;display:block;margin-bottom:8px;">
-      ${ozetSatir}
-      <div>📁 Halı Saha Z Raporları / ${tarihIso.slice(0,7)} / <strong>${tarihIso}.jpg</strong></div>
-      <div class="aksiyon">
-        <button class="onay" onclick="onayla('${id}')">✅ Onayla, Yaz ve Yükle</button>
-        <button class="iptal" onclick="document.getElementById('${id}').remove()">İptal</button>
-      </div>
-    </div>`);
+    _hazirZFoto = { dataUrl, base64 };
+    zFotoOnizleme.src = dataUrl;
+    inpZTarih.value = dunIso;
+    inpZTutar.value = '';
+    zFotoModal.classList.add('acik');
+    setTimeout(() => inpZTutar.focus(), 100);
   } catch (err) {
     b.firstChild.textContent = '❌ Fotoğraf hazırlanamadı: ' + err.message;
   }
+}
+
+async function zFotoGonder() {
+  if (!_hazirZFoto) return;
+  const tarihHam = inpZTarih.value.trim();
+  const tutarHam = inpZTutar.value.trim();
+
+  const dm = tarihHam.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!dm) return alert('Lütfen takvimden geçerli bir tarih seçin.');
+  const y = +dm[1], mo = +dm[2], d = +dm[3];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) {
+    return alert('Geçersiz tarih.');
+  }
+
+  const tutar = tutarHam ? parseTutar(tutarHam) : null;
+  if (tutarHam && (!tutar || tutar <= 0)) {
+    return alert('Geçerli bir tutar girin (ör. 17.335,00).');
+  }
+
+  const tarihIso = `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  const tarihTr = `${String(d).padStart(2,'0')}/${String(mo).padStart(2,'0')}/${y}`;
+  const tarihYazi = `${String(d).padStart(2,'0')}.${String(mo).padStart(2,'0')}.${y}`;
+  const sayfa = `${AYLAR[mo - 1]} ${y}`;
+  const ham = tutar ? `${tarihTr} - ${tutarHam}` : `📷 Z Raporu Fotoğrafı (${tarihYazi})`;
+
+  const veri = { tarihIso, base64: _hazirZFoto.base64, mimeType: 'image/jpeg' };
+  if (tutar && tutar > 0) {
+    veri.serial = toSerial(y, mo, d);
+    veri.tutar = tutar;
+    veri.sayfa = sayfa;
+    veri.tarihYazi = tarihYazi;
+  }
+
+  const id = 'zf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+  window._bekleyen = window._bekleyen || {};
+  window._bekleyen[id] = { id, tip: 'zfoto', veri, ham };
+
+  zFotoKapat();
+  balonEkle('ben', `📷 ${ham}`);
+  balonEkle('bot', '', `<div class="onizleme" id="${id}">⏳ Tabloya yazılıyor ve Drive'a yükleniyor...</div>`);
+  onayla(id);
 }
 
 function sayimSor() {
