@@ -4,29 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#111b21">
-<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="CariAsistan">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icon-192.png">
 <title>Cari & Stok Asistanı</title>
 <style>
   :root { --bg:#0b141a; --panel:#111b21; --card:#202c33; --green:#00a884; --bubble:#005c4b; --text:#e9edef; --muted:#8696a0; --warn:#f59e0b; }
   * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
   body { margin:0; background:var(--bg); color:var(--text); display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
-  header { background:var(--panel); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222d34; }
+  header { background:var(--panel); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222d34; gap:8px; }
   header h1 { margin:0; font-size:15px; }
+  .kimlik-rozet { font-size:12px; color:var(--green); background:#182229; padding:3px 8px; border-radius:12px; }
   .btn-sm { background:var(--card); color:var(--text); border:0; padding:6px 10px; border-radius:8px; font-size:13px; cursor:pointer; }
   .komutlar { display:flex; gap:6px; padding:8px 10px; background:var(--panel); overflow-x:auto; border-bottom:1px solid #222d34; }
   .komutlar::-webkit-scrollbar { display:none; }
   .komutlar button { flex:0 0 auto; background:var(--card); color:var(--text); border:1px solid #2a3942; padding:7px 12px; border-radius:18px; font-size:13px; cursor:pointer; }
   .komutlar button:active { background:var(--green); color:#000; }
+  .gizli { display:none !important; }
   #akis { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
   .balon { max-width:94%; padding:10px 12px; border-radius:10px; font-size:14px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
   .balon.bot { background:var(--card); align-self:flex-start; border-top-left-radius:2px; }
   .balon.ben { background:var(--bubble); align-self:flex-end; border-top-right-radius:2px; }
-  .balon.uyari { background:#2b2112; border:1px solid var(--warn); align-self:flex-start; }
   .zaman { display:block; font-size:11px; color:var(--muted); margin-top:4px; text-align:right; }
   .onizleme { background:#182229; border:1px solid var(--green); border-radius:10px; padding:10px; margin-top:6px; }
   .onizleme .aksiyon { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
@@ -44,22 +42,26 @@
 <body>
 
 <header>
-  <h1>📦 Cari & Stok (Bulut)</h1>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <h1>📦 Cari & Stok</h1>
+    <span id="kimlikRozet" class="kimlik-rozet gizli"></span>
+  </div>
   <button class="btn-sm" onclick="ayarAc()">⚙️ Ayarlar</button>
 </header>
 
-<div class="komutlar">
-  <button onclick="komutCalistir('/cari')">💰 Cari</button>
-  <button onclick="komutCalistir('/cimento')">🧱 Çimento</button>
-  <button onclick="komutCalistir('/stok')">📦 Stok</button>
-  <button onclick="komutCalistir('/rapor')">📋 Rapor</button>
-  <button onclick="komutCalistir('/durum')">🟢 Durum</button>
-  <button onclick="sayimSor()">⚖️ Sayım</button>
+<div class="komutlar" id="komutCubugu">
+  <button data-rol="rapor" onclick="komutCalistir('/cari')">💰 Cari</button>
+  <button data-rol="rapor" onclick="komutCalistir('/halisaha')">🏟️ Halı Saha</button>
+  <button data-rol="rapor" onclick="komutCalistir('/cimento')">🧱 Çimento</button>
+  <button data-rol="hepsi" onclick="komutCalistir('/stok')">📦 Stok</button>
+  <button data-rol="rapor" onclick="komutCalistir('/rapor')">📋 Rapor</button>
+  <button data-rol="rapor" onclick="komutCalistir('/kayitlar')">📜 Kayıtlar</button>
+  <button data-rol="yonetici" onclick="sayimSor()">⚖️ Sayım</button>
+  <button data-rol="hepsi" onclick="komutCalistir('/yardim')">❓ Komutlar</button>
 </div>
 
 <div id="akis">
-  <div class="balon bot">WhatsApp mesajını yapıştırın (veya Android Paylaş menüsünden gönderin).
-Komutlar anlık çalışır: /cari kadıköy, /stok KLT-G, /cimento sayim 15300</div>
+  <div class="balon bot">Hoş geldiniz. Tüm komutları görmek için yukarıdaki ❓ Komutlar tuşuna basabilirsiniz.</div>
 </div>
 
 <footer>
@@ -69,9 +71,9 @@ Komutlar anlık çalışır: /cari kadıköy, /stok KLT-G, /cimento sayim 15300<
 
 <div class="modal" id="ayarModal">
   <div class="modal-ic">
-    <strong>Google Apps Script Bağlantısı</strong>
+    <strong>Bağlantı Ayarları</strong>
     <input id="inpUrl" placeholder="https://script.google.com/macros/s/.../exec">
-    <input id="inpToken" placeholder="Gizli Şifre (varsayılan: kilit2026)">
+    <input id="inpToken" placeholder="Kullanıcı Şifreniz">
     <div style="display:flex;gap:8px;">
       <button class="onay" onclick="ayarKaydet()">Kaydet</button>
       <button class="iptal" onclick="ayarKapat()">Kapat</button>
@@ -82,23 +84,52 @@ Komutlar anlık çalışır: /cari kadıköy, /stok KLT-G, /cimento sayim 15300<
 <script>
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
-const getCfg = () => ({ url: localStorage.getItem('cs_url') || '', token: localStorage.getItem('cs_tok') || 'kilit2026' });
+let aktifKullanici = null;
+const getCfg = () => ({ url: localStorage.getItem('cs_url') || '', token: localStorage.getItem('cs_tok') || '' });
 function ayarAc() { const c = getCfg(); inpUrl.value = c.url; inpToken.value = c.token; ayarModal.classList.add('acik'); }
 function ayarKapat() { ayarModal.classList.remove('acik'); }
 function ayarKaydet() {
-  const u = inpUrl.value.trim();
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(u)) {
-    alert('URL hatalı görünüyor. Şöyle olmalı: https://script.google.com/macros/s/.../exec');
-    return;
-  }
-  localStorage.setItem('cs_url', u);
-  localStorage.setItem('cs_tok', (inpToken.value.trim() || 'kilit2026'));
+  localStorage.setItem('cs_url', inpUrl.value.trim());
+  localStorage.setItem('cs_tok', inpToken.value.trim());
   ayarKapat();
-  balonEkle('bot', '✅ Bağlantı ayarları kaydedildi.');
-  komutCalistir('/durum');
+  kimlikKontrol(true);
 }
 
-// ---- AYRISTIRICILAR (parser.js + zparser.js + cimentoparser.js ile birebir) ----
+function rolUygula(user) {
+  aktifKullanici = user;
+  kimlikRozet.textContent = user.ad;
+  kimlikRozet.classList.remove('gizli');
+  document.querySelectorAll('#komutCubugu button').forEach((btn) => {
+    const req = btn.getAttribute('data-rol');
+    let goster = true;
+    if (req === 'rapor' && user.rol === 'yazma') goster = false;
+    if (req === 'yonetici' && user.rol !== 'yonetici') goster = false;
+    btn.classList.toggle('gizli', !goster);
+  });
+  if (user.rol === 'okuma') {
+    girdi.placeholder = 'Komut yazın: /cari kadıköy, /halisaha toplam, /kayitlar...';
+  } else {
+    girdi.placeholder = 'Mesaj yapıştırın veya /cari kadıköy yazın...';
+  }
+}
+
+async function kimlikKontrol(bildir = false) {
+  const { url, token } = getCfg();
+  if (!url || !token) return;
+  try {
+    const r = await fetch(`${url}?token=${encodeURIComponent(token)}&cmd=kimlik`).then(x => x.json());
+    if (!r.ok) {
+      if (bildir) balonEkle('bot', '❌ ' + (r.hata || 'Giriş başarısız'));
+      return;
+    }
+    rolUygula(r.user);
+    if (bildir) balonEkle('bot', `✅ Giriş yapıldı: ${r.user.ad} (${r.user.rol})`);
+  } catch (e) {
+    if (bildir) balonEkle('bot', '❌ Bağlantı hatası: ' + e.message);
+  }
+}
+
+// ---- AYRISTIRICILAR ----
 const fold = (t) => String(t ?? '').toLocaleLowerCase('tr').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const localAsUtcIso = (d) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString();
 const toSerial = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / 86400000) + 25569;
@@ -110,9 +141,7 @@ const CIM_LIMIT = { CIKIS_MAKS: 15000, GIRIS_MIN: 1000, GIRIS_MAKS: 60000 };
 
 function sayiCevir(t) {
   t = String(t).replace(/[.,]+$/, '');
-  if (/^\d{1,3}([.,]\d{3})+$/.test(t)) return parseInt(t.replace(/[.,]/g, ''), 10);
-  if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t)) return parseFloat(t.replace(/\./g, '').replace(',', '.'));
-  return parseFloat(t.replace(',', '.'));
+  return /^\d{1,3}([.,]\d{3})+$/.test(t) ? parseInt(t.replace(/[.,]/g, ''), 10) : parseFloat(t.replace(',', '.'));
 }
 
 function parseTutar(raw) {
@@ -134,24 +163,19 @@ function mesajCozumle(metin, zorlaCimentoTur = null) {
   const lines = metin.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (!lines.length) return null;
 
-  const bugunUtc = Date.UTC(bugun.getFullYear(), bugun.getMonth(), bugun.getDate());
-  const ftTum = fold(metin);
-  // İçinde çimento kelimesi geçen mesaj ("15.11.2026: 3000 kg kullanıldı" gibi) Z raporu sayılmasın
-  const cimKelimeVar = /(kullan\w*|harcan\w*|sarf\w*|tuketil\w*|cikis|cikti|\b(?:gelen|geldi|gelmis|giris|girdi|bosaltil\w*|indiril\w*|yuklen\w*))/.test(ftTum);
-
-  // 1) Z RAPORU  (biçim: "15.11.2026 - 7.745.00"; ayırıcı zorunlu ki "17/11/2026 3000" çimento mesajı ile karışmasın)
-  const zm = cimKelimeVar ? null : metin.trim().match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})\s*[-–—:|]\s*([\d][\d.,]*)/);
+  // 1) Z RAPORU
+  const zm = metin.trim().match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})\s*[-–—:|]\s*([\d][\d.,]*)/);
   if (zm) {
     const d = +zm[1], mo = +zm[2], y = +zm[3];
     const dt = new Date(Date.UTC(y, mo - 1, d));
-    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return { hata: `Geçersiz tarih: ${zm[1]}.${zm[2]}.${zm[3]}` };
-    const diffDays = Math.abs(dt.getTime() - bugunUtc) / 86400000;
-    if (diffDays > 40) return { hata: `Tarih şüpheli (bugünden ${Math.round(diffDays)} gün farklı): ${zm[1]}.${zm[2]}.${zm[3]}` };
-    const tutar = parseTutar(zm[4]);
-    if (tutar === null || tutar <= 0) return { hata: `Tutar okunamadı: "${zm[4]}"` };
-    const sayfa = `${AYLAR[mo - 1]} ${y}`;
-    const tarihYazi = `${String(d).padStart(2,'0')}.${String(mo).padStart(2,'0')}.${y}`;
-    return { tip: 'zrapor', ozet: `🧾 Z RAPORU | ${tarihYazi} | ${tutar.toLocaleString('tr-TR')} ₺ (sayfa: "${sayfa}")`, veri: { y, m: mo, d, serial: toSerial(y, mo, d), tutar, sayfa, tarihYazi } };
+    if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d) {
+      const tutar = parseTutar(zm[4]);
+      if (tutar && tutar > 0) {
+        const sayfa = `${AYLAR[mo - 1]} ${y}`;
+        const tarihYazi = `${String(d).padStart(2,'0')}.${String(mo).padStart(2,'0')}.${y}`;
+        return { tip: 'zrapor', ozet: `🧾 Z RAPORU | ${tarihYazi} | ${tutar.toLocaleString('tr-TR')} ₺ (sayfa: "${sayfa}")`, veri: { y, m: mo, d, serial: toSerial(y, mo, d), tutar, sayfa, tarihYazi } };
+      }
+    }
   }
 
   // 2) URETIM
@@ -166,10 +190,6 @@ function mesajCozumle(metin, zorlaCimentoTur = null) {
     if (pIdx < 0) return { hata: 'Üretim mesajında "Paletlerin <sayı>" satırı yok.' };
     const dm = nf[dIdx].match(DATE_RE);
     const g = +dm[1], a = +dm[2], y = dm[3].length === 2 ? 2000 + +dm[3] : +dm[3];
-    const dt = new Date(y, a - 1, g);
-    if (dt.getFullYear() !== y || dt.getMonth() !== a - 1 || dt.getDate() !== g) return { hata: `Geçersiz tarih: ${lines[dIdx]}` };
-    const fark = Math.abs(Date.UTC(y, a - 1, g) - bugunUtc) / 86400000;
-    if (fark > 40) return { hata: `Tarih şüpheli (bugünden ${Math.round(fark)} gün farklı): ${lines[dIdx]}` };
     const palet = sayiCevir(nf[pIdx].match(PAL_RE)[1]);
     const basilan = sayiCevir(nf[bIdx].match(BAS_RE)[1]);
     if (!palet) return { hata: 'Palet sayısı 0 görünüyor.' };
@@ -178,20 +198,18 @@ function mesajCozumle(metin, zorlaCimentoTur = null) {
   }
 
   // 3) CARI / BIZIM ARAC
-  if (nf.some(l => /\bpalet/.test(l))) {
-    if (lines.length !== 2) return { hata: `Mesaj 2 satır olmalı (bu mesaj ${lines.length} satır).` };
-    const cm = nf[0].match(/^(\d+)\s*palet\s+(.+)$/);
-    if (!cm) return { hata: 'İlk satır "<sayı> palet <ürün>" biçiminde değil.' };
-    const palet = parseInt(cm[1], 10);
-    if (!palet) return { hata: 'Palet sayısı 0 görünüyor.' };
-    const stok = STOK_KODLARI[fold(cm[2])];
-    if (!stok) return { hata: `Tanınmayan ürün: "${lines[0].replace(/^\s*\d+\s*palet\s+/i, '')}"` };
-    const hedef = lines[1];
-    if (hedef.length > 60) return { hata: '2. satır (cari adı) çok uzun.' };
-    const bizim = fold(hedef) === 'bizim arac';
-    const cari = bizim ? 'KADIKÖY BELEDİYESİ' : hedef.toLocaleUpperCase('tr');
-    const tip = bizim ? 'bizimArac' : 'cari';
-    return { tip, ozet: `📦 ${bizim ? 'BİZİM ARAÇ (STOK_CIKIS)' : 'CARİ ÇIKIŞ (STOK_ÇIKIŞ_CARİ)'}\n${palet} palet ${stok} → ${cari}`, veri: { cari, stok, palet, tarihIso: localAsUtcIso(bugun) } };
+  if (lines.length === 2) {
+    const cm = fold(lines[0]).match(/^(\d+)\s*palet\s+(.+)$/);
+    if (cm) {
+      const palet = parseInt(cm[1], 10);
+      const stok = STOK_KODLARI[fold(cm[2])];
+      if (!stok) return { hata: `Tanınmayan ürün: "${lines[0].replace(/^\s*\d+\s*palet\s+/i, '')}"` };
+      const hedef = lines[1];
+      const bizim = fold(hedef) === 'bizim arac';
+      const cari = bizim ? 'KADIKÖY BELEDİYESİ' : hedef.toLocaleUpperCase('tr');
+      const tip = bizim ? 'bizimArac' : 'cari';
+      return { tip, ozet: `📦 ${bizim ? 'BİZİM ARAÇ (STOK_CIKIS)' : 'CARİ ÇIKIŞ (STOK_ÇIKIŞ_CARİ)'}\n${palet} palet ${stok} → ${cari}`, veri: { cari, stok, palet, tarihIso: localAsUtcIso(bugun) } };
+    }
   }
 
   // 4) CIMENTO
@@ -205,13 +223,11 @@ function mesajCozumle(metin, zorlaCimentoTur = null) {
     serial = toSerial(y, a, g); tarihBelirtildi = true;
     text = text.replace(cdm[0], ' ');
   }
-  // "4.220,50" (nokta binlik + virgül ondalık), "20.270", "4,5", "3000" hepsi tek sayı olarak yakalanır
-  const sayilar = [...text.matchAll(/\d{1,3}(?:\.\d{3})+(?:,\d+)?(?!\d)|\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|\d+(?:[.,]\d+)?/g)];
+  const sayilar = [...text.matchAll(/\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:[.,]\d+)?/g)];
   if (sayilar.length > 1) return { hata: `Mesajda birden fazla sayı var (${sayilar.map(m => m[0]).join(', ')}).` };
   if (sayilar.length === 1) {
     let miktar = sayiCevir(sayilar[0][0]);
     if (/^\s*(ton|tonluk)\b/i.test(text.slice(sayilar[0].index + sayilar[0][0].length))) miktar *= 1000;
-    if (!Number.isFinite(miktar) || miktar <= 0) return { hata: `Miktar okunamadı: "${sayilar[0][0]}"` };
     miktar = Math.round(miktar * 100) / 100;
     const ft = fold(text);
     let tur = zorlaCimentoTur;
@@ -223,35 +239,16 @@ function mesajCozumle(metin, zorlaCimentoTur = null) {
       else if (tarihBelirtildi) tur = 'ÇIKIŞ';
       else return { belirsizCimento: true, metin, miktar };
     }
-    const bugunSerial = toSerial(bugun.getFullYear(), bugun.getMonth() + 1, bugun.getDate());
-    if (serial === null) {
-      if (tur === 'ÇIKIŞ' && !zorlaCimentoTur) return { hata: 'Kullanım mesajında tarih yok. Şu biçimde yazın: gg/aa/yy Kullanılan <kg>' };
-      serial = bugunSerial;
-    } else {
-      if (serial > bugunSerial + 1) return { hata: `Tarih ileride görünüyor: ${cdm[0]}` };
-      if (bugunSerial - serial > 40) return { hata: `Tarih çok eski görünüyor: ${cdm[0]}` };
-    }
     if (tur === 'ÇIKIŞ' && miktar > CIM_LIMIT.CIKIS_MAKS) return { hata: `Çimento çıkışı mantıksız görünüyor (${miktar.toLocaleString('tr-TR')} kg > ${CIM_LIMIT.CIKIS_MAKS}).` };
     if (tur === 'GİRİŞ' && (miktar < CIM_LIMIT.GIRIS_MIN || miktar > CIM_LIMIT.GIRIS_MAKS)) return { hata: `Çimento girişi sınır dışı (${miktar.toLocaleString('tr-TR')} kg).` };
+    if (serial === null) serial = toSerial(bugun.getFullYear(), bugun.getMonth() + 1, bugun.getDate());
     const tarihYazi = tarihYaziSerial(serial);
     return { tip: 'cimento', ozet: `🧱 ÇİMENTO ${tur} | ${tarihYazi} | ${miktar.toLocaleString('tr-TR')} kg`, veri: { tur, miktar, serial, tarihYazi, not: tarihBelirtildi ? '' : 'tarih mesaj günü' } };
   }
-
-  return { hata: 'Mesaj biçimi tanınamadı.' };
+  return { hata: 'Mesaj biçimi tanınamadı. Komutları görmek için /yardim yazın.' };
 }
 
-// ---- ARAYUZ & ANLIK GOOGLE ILETISIMI ----
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-async function apiJson(url, opts) {
-  const res = await fetch(url, opts);
-  const txt = await res.text();
-  try {
-    return JSON.parse(txt);
-  } catch (e) {
-    throw new Error('Sunucudan geçersiz cevap geldi. Apps Script "Herkes" erişimiyle Web uygulaması olarak yayınlandı mı?');
-  }
-}
-
+// ---- ARAYUZ ----
 function balonEkle(kim, metin, htmlEk = '') {
   const div = document.createElement('div');
   div.className = 'balon ' + kim;
@@ -268,34 +265,26 @@ function balonEkle(kim, metin, htmlEk = '') {
 
 async function komutCalistir(komutMetni) {
   const { url, token } = getCfg();
-  if (!url) { ayarAc(); return; }
+  if (!url || !token) { ayarAc(); return; }
   const ham = komutMetni.trim();
   balonEkle('ben', ham);
 
   const sm = ham.match(/^\/cimento\s+say[ıi]m\s+([\d.,]+)\s*(?:kg|kilo)?$/i);
-  if (sm) { sayimOnizle(sayiCevir(sm[1])); return; }
+  if (sm) { sayimOnizle(sayiCevir(sm[1]), ham); return; }
 
-  const m = ham.match(/^\/(\w+)(?:\s+(.+))?$/i);
-  if (!m) { balonEkle('bot', '❓ Komut anlaşılamadı. Örnek: /cari, /cari kadıköy, /stok, /rapor'); return; }
+  const m = ham.match(/^\/([^\s]+)(?:\s+(.+))?$/i);
+  if (!m) return;
   const cmd = m[1].toLowerCase();
   const arg = (m[2] || '').trim();
-  if (!['cari', 'cimento', 'stok', 'rapor', 'durum'].includes(cmd)) {
-    balonEkle('bot', `❓ Bilinmeyen komut: /${cmd}\nKomutlar: /cari, /cimento, /stok, /rapor, /durum`);
-    return;
-  }
-  if (cmd === 'cimento' && arg) {
-    balonEkle('bot', '❓ Çimento için: /cimento veya /cimento sayim <kg>');
-    return;
-  }
 
-  const b = balonEkle('bot', '⏳ Hesaplanıyor...');
+  const b = balonEkle('bot', '⏳ Alınıyor...');
   try {
-    const q = `${url}?token=${encodeURIComponent(token)}&cmd=${encodeURIComponent(cmd)}&arg=${encodeURIComponent(arg)}&_=${Date.now()}`;
-    const r = await apiJson(q);
+    const q = `${url}?token=${encodeURIComponent(token)}&cmd=${encodeURIComponent(cmd)}&arg=${encodeURIComponent(arg)}`;
+    const r = await fetch(q).then(x => x.json());
     if (!r.ok) throw new Error(r.hata || 'Hata');
     b.firstChild.textContent = r.metin;
   } catch (e) {
-    b.firstChild.textContent = '❌ Hata: ' + e.message;
+    b.firstChild.textContent = '❌ ' + e.message;
   }
 }
 
@@ -304,6 +293,12 @@ function gonderTik() {
   if (!ham) return;
   girdi.value = '';
   if (ham.startsWith('/')) { komutCalistir(ham); return; }
+
+  if (aktifKullanici && aktifKullanici.rol === 'okuma') {
+    balonEkle('ben', ham);
+    balonEkle('bot', 'ℹ️ Bu hesap salt okunurdur (veri yazılamaz). Rapor komutları için /yardim yazın veya yukarıdaki tuşları kullanın.');
+    return;
+  }
 
   balonEkle('ben', ham);
   const bloklar = ham.split(/^\s*-{3,}\s*$|\n\s*\n/m).map(b => b.trim()).filter(Boolean);
@@ -314,13 +309,11 @@ function islemGoster(ham, zorlaTur = null) {
   const res = mesajCozumle(ham, zorlaTur);
   if (!res) return;
   if (res.belirsizCimento) {
-    const id = 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
-    window._secBekleyen = window._secBekleyen || {};
-    window._secBekleyen[id] = ham;
+    const id = 'b_' + Date.now() + Math.random().toString(36).slice(2, 5);
     balonEkle('bot', `🧱 ${res.miktar.toLocaleString('tr-TR')} kg çimento: Gelen mi, Kullanılan mı?`,
       `<div class="onizleme" id="${id}"><div class="aksiyon">
-        <button class="onay" onclick="sec('${id}', 'GIRIS')">Gelen (Giriş)</button>
-        <button class="onay" style="background:#f59e0b" onclick="sec('${id}', 'CIKIS')">Kullanılan (Çıkış)</button>
+        <button class="onay" onclick="sec('${id}', '${encodeURIComponent(ham)}', 'GİRİŞ')">Gelen (Giriş)</button>
+        <button class="onay" style="background:#f59e0b" onclick="sec('${id}', '${encodeURIComponent(ham)}', 'ÇIKIŞ')">Kullanılan (Çıkış)</button>
       </div></div>`);
     return;
   }
@@ -328,10 +321,10 @@ function islemGoster(ham, zorlaTur = null) {
 
   const id = 'k_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
   window._bekleyen = window._bekleyen || {};
-  window._bekleyen[id] = { id, tip: res.tip, veri: res.veri };
+  window._bekleyen[id] = { id, tip: res.tip, veri: res.veri, ham };
 
   balonEkle('bot', 'Şunu anladım:', `<div class="onizleme" id="${id}">
-    <div style="white-space:pre-line">${esc(res.ozet)}</div>
+    <div>${res.ozet}</div>
     <div class="aksiyon">
       <button class="onay" onclick="onayla('${id}')">✅ Onayla ve Yaz</button>
       <button class="iptal" onclick="document.getElementById('${id}').remove()">İptal</button>
@@ -339,26 +332,23 @@ function islemGoster(ham, zorlaTur = null) {
   </div>`);
 }
 
-window.sec = (elId, turKisa) => {
-  const ham = (window._secBekleyen || {})[elId];
-  document.getElementById(elId)?.remove();
-  if (ham != null) islemGoster(ham, turKisa === 'GIRIS' ? 'GİRİŞ' : 'ÇIKIŞ');
-};
+window.sec = (elId, enc, tur) => { document.getElementById(elId)?.remove(); islemGoster(decodeURIComponent(enc), tur); };
 
 function sayimSor() {
   const kg = prompt('Fiziksel çimento sayımı (kg):');
   if (!kg) return;
   const miktar = sayiCevir(kg);
   if (!miktar || miktar <= 0) return alert('Geçersiz miktar');
-  balonEkle('ben', `/cimento sayim ${miktar}`);
-  sayimOnizle(miktar);
+  const ham = `/cimento sayim ${miktar}`;
+  balonEkle('ben', ham);
+  sayimOnizle(miktar, ham);
 }
 
-function sayimOnizle(miktar) {
+function sayimOnizle(miktar, ham) {
   if (!miktar || miktar <= 0) { balonEkle('bot', '⚠️ Geçersiz sayım miktarı.'); return; }
   const id = 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
   window._bekleyen = window._bekleyen || {};
-  window._bekleyen[id] = { id, tip: 'sayim', veri: { miktar } };
+  window._bekleyen[id] = { id, tip: 'sayim', veri: { miktar }, ham };
   balonEkle('bot', 'Şunu anladım:', `<div class="onizleme" id="${id}">
     <div>⚖️ ÇİMENTO SAYIM DÜZELTMESİ → ${miktar.toLocaleString('tr-TR')} kg</div>
     <div class="aksiyon">
@@ -370,20 +360,23 @@ function sayimOnizle(miktar) {
 
 async function onayla(id) {
   const { url, token } = getCfg();
-  if (!url) { ayarAc(); return; }
+  if (!url || !token) { ayarAc(); return; }
   const kutu = document.getElementById(id);
   const kayit = window._bekleyen[id];
   kutu.innerHTML = '⏳ Google E-Tablo\'ya yazılıyor...';
   try {
-    const r = await apiJson(url, {
+    const r = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ token, id: kayit.id, tip: kayit.tip, veri: kayit.veri })
-    });
+      body: JSON.stringify({ token, id: kayit.id, tip: kayit.tip, veri: kayit.veri, ham: kayit.ham })
+    }).then(x => x.json());
     if (!r.ok) throw new Error(r.hata);
-    kutu.innerHTML = esc(r.mesaj).replace(/\n/g, '<br>');
+    const wpBtn = (!r.uyari && r.wpMetin)
+      ? `<div class="aksiyon" style="margin-top:8px;"><a class="onay" style="text-align:center;text-decoration:none;background:#25D366;color:#000;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(r.wpMetin)}">📲 WhatsApp'ta Paylaş</a></div>`
+      : '';
+    kutu.innerHTML = r.mesaj.replace(/\n/g, '<br>') + wpBtn;
   } catch (e) {
-    kutu.innerHTML = '❌ Yazılamadı: ' + esc(e.message);
+    kutu.innerHTML = '❌ Yazılamadı: ' + e.message;
   }
 }
 
@@ -392,6 +385,12 @@ girdi.addEventListener('keydown', (e) => {
 });
 
 const params = new URLSearchParams(location.search);
+if (params.get('url')) {
+  localStorage.setItem('cs_url', params.get('url'));
+  if (params.get('token')) localStorage.setItem('cs_tok', params.get('token'));
+  history.replaceState({}, '', location.pathname);
+}
+kimlikKontrol(false);
 if (params.get('text')) { girdi.value = params.get('text'); gonderTik(); }
 </script>
 </body>
