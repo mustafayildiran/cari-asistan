@@ -59,6 +59,7 @@
   <button data-rol="hepsi" onclick="komutCalistir('/stok')">📦 Stok</button>
   <button data-rol="rapor" onclick="komutCalistir('/rapor')">📋 Rapor</button>
   <button data-rol="rapor" onclick="komutCalistir('/kayitlar')">📜 Kayıtlar</button>
+  <button data-rol="yazma" onclick="zFotoSec()">📷 Z Foto</button>
   <button data-rol="yonetici" onclick="sayimSor()">⚖️ Sayım</button>
   <button data-rol="hepsi" onclick="komutCalistir('/yardim')">❓ Komutlar</button>
 </div>
@@ -66,6 +67,8 @@
 <div id="akis">
   <div class="balon bot">Hoş geldiniz. Tüm komutları görmek için yukarıdaki ❓ Komutlar tuşuna basabilirsiniz.</div>
 </div>
+
+<input type="file" id="zFotoInput" accept="image/*" capture="environment" style="display:none" onchange="zFotoIslendi(event)">
 
 <footer>
   <textarea id="girdi" rows="2" placeholder="Mesaj yapıştırın veya /cari kadıköy yazın..."></textarea>
@@ -107,6 +110,7 @@ function rolUygula(user) {
     let goster = true;
     if (req === 'rapor' && user.rol === 'yazma') goster = false;
     if (req === 'yonetici' && user.rol !== 'yonetici') goster = false;
+    if (req === 'yazma' && user.rol === 'okuma') goster = false;
     btn.classList.toggle('gizli', !goster);
   });
   if (user.rol === 'okuma') {
@@ -371,6 +375,83 @@ function islemGoster(ham, zorlaTur = null) {
 }
 
 window.sec = (elId, enc, tur) => { document.getElementById(elId)?.remove(); islemGoster(decodeURIComponent(enc), tur); };
+
+
+function zFotoSec() {
+  const { url, token } = getCfg();
+  if (!url || !token) { ayarAc(); return; }
+  if (aktifKullanici && aktifKullanici.rol === 'okuma') {
+    balonEkle('bot', 'ℹ️ Bu hesap salt okunurdur, fotoğraf yüklenemez.');
+    return;
+  }
+  zFotoInput.value = '';
+  zFotoInput.click();
+}
+
+function gorselKucult(file, maxBoyut = 1600, kalite = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Dosya okunamadı'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Geçersiz görsel'));
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxBoyut || h > maxBoyut) {
+          if (w >= h) { h = Math.round(h * maxBoyut / w); w = maxBoyut; }
+          else { w = Math.round(w * maxBoyut / h); h = maxBoyut; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', kalite);
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function zFotoIslendi(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const now = new Date();
+  const bugunIso = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const tarihIso = (prompt('Z Raporu tarihi (YYYY-AA-GG):', bugunIso) || '').trim();
+  if (!tarihIso) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarihIso)) {
+    balonEkle('bot', '⚠️ Tarih formatı YYYY-AA-GG olmalı (ör. 2026-12-16).');
+    return;
+  }
+
+  const b = balonEkle('bot', '⏳ Fotoğraf hazırlanıyor...');
+  try {
+    const dataUrl = await gorselKucult(file);
+    const base64 = dataUrl.split(',')[1];
+    b.remove();
+
+    const id = 'zf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+    window._bekleyen = window._bekleyen || {};
+    window._bekleyen[id] = {
+      id,
+      tip: 'zfoto',
+      veri: { tarihIso, base64, mimeType: 'image/jpeg' },
+      ham: `📷 Z Raporu Fotoğrafı (${tarihIso})`
+    };
+
+    balonEkle('bot', 'Z Raporu fotoğrafı yüklenmeye hazır:', `<div class="onizleme" id="${id}">
+      <img src="${dataUrl}" style="max-width:100%;max-height:220px;border-radius:8px;display:block;margin-bottom:8px;">
+      <div>📁 Halı Saha Z Raporları / ${tarihIso.slice(0,7)} / <strong>${tarihIso}.jpg</strong></div>
+      <div class="aksiyon">
+        <button class="onay" onclick="onayla('${id}')">✅ Drive'a Yükle</button>
+        <button class="iptal" onclick="document.getElementById('${id}').remove()">İptal</button>
+      </div>
+    </div>`);
+  } catch (err) {
+    b.firstChild.textContent = '❌ Fotoğraf hazırlanamadı: ' + err.message;
+  }
+}
 
 function sayimSor() {
   const kg = prompt('Fiziksel çimento sayımı (kg):');
