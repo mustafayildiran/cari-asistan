@@ -417,11 +417,39 @@ async function zFotoIslendi(e) {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
   const now = new Date();
-  const bugunIso = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const tarihIso = (prompt('Z Raporu tarihi (YYYY-AA-GG):', bugunIso) || '').trim();
-  if (!tarihIso) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarihIso)) {
-    balonEkle('bot', '⚠️ Tarih formatı YYYY-AA-GG olmalı (ör. 2026-12-16).');
+  const bugunTr = `${String(now.getDate()).padStart(2,'0')}/${String(now.getMonth()+1).padStart(2,'0')}/${now.getFullYear()}`;
+  const aciklama = (prompt('Z Raporu açıklaması (ör. 29/11/2026 - 17.335.00):', `${bugunTr} - `) || '').trim();
+  if (!aciklama) return;
+
+  // "29/11/2026  -  17.335.00" veya sadece tarih ("29/11/2026") destekle
+  let tarihIso = null, zVeri = null;
+  const zm = aciklama.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})\s*[-–—:|]\s*([\d][\d.,]*)/);
+  if (zm) {
+    const d = +zm[1], mo = +zm[2], y = +zm[3];
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    const tutar = parseTutar(zm[4]);
+    if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d && tutar && tutar > 0) {
+      tarihIso = `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      zVeri = {
+        serial: toSerial(y, mo, d),
+        tutar,
+        sayfa: `${AYLAR[mo - 1]} ${y}`,
+        tarihYazi: `${String(d).padStart(2,'0')}.${String(mo).padStart(2,'0')}.${y}`
+      };
+    }
+  }
+  if (!tarihIso) {
+    const dm = aciklama.match(/(\d{1,2})[./-](\d{1,2})[./-](\d{4})/);
+    if (dm) {
+      const d = +dm[1], mo = +dm[2], y = +dm[3];
+      const dt = new Date(Date.UTC(y, mo - 1, d));
+      if (dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d) {
+        tarihIso = `${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      }
+    }
+  }
+  if (!tarihIso) {
+    balonEkle('bot', '⚠️ Açıklamada geçerli tarih bulunamadı. Örnek: 29/11/2026 - 17.335.00');
     return;
   }
 
@@ -436,15 +464,20 @@ async function zFotoIslendi(e) {
     window._bekleyen[id] = {
       id,
       tip: 'zfoto',
-      veri: { tarihIso, base64, mimeType: 'image/jpeg' },
-      ham: `📷 Z Raporu Fotoğrafı (${tarihIso})`
+      veri: Object.assign({ tarihIso, base64, mimeType: 'image/jpeg' }, zVeri || {}),
+      ham: aciklama
     };
 
-    balonEkle('bot', 'Z Raporu fotoğrafı yüklenmeye hazır:', `<div class="onizleme" id="${id}">
+    const ozetSatir = zVeri
+      ? `<div>🧾 <strong>${zVeri.tarihYazi} — ${zVeri.tutar.toLocaleString('tr-TR')} ₺</strong> (sayfa: "${zVeri.sayfa}")</div>`
+      : `<div>ℹ️ Sadece fotoğraf yüklenecek (tutar girilmedi)</div>`;
+
+    balonEkle('bot', 'Z Raporu ve fotoğrafı hazır:', `<div class="onizleme" id="${id}">
       <img src="${dataUrl}" style="max-width:100%;max-height:220px;border-radius:8px;display:block;margin-bottom:8px;">
+      ${ozetSatir}
       <div>📁 Halı Saha Z Raporları / ${tarihIso.slice(0,7)} / <strong>${tarihIso}.jpg</strong></div>
       <div class="aksiyon">
-        <button class="onay" onclick="onayla('${id}')">✅ Drive'a Yükle</button>
+        <button class="onay" onclick="onayla('${id}')">✅ Onayla, Yaz ve Yükle</button>
         <button class="iptal" onclick="document.getElementById('${id}').remove()">İptal</button>
       </div>
     </div>`);
