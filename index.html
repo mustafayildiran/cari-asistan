@@ -55,11 +55,11 @@
 <div class="komutlar" id="komutCubugu">
   <button data-rol="rapor" onclick="komutCalistir('/cari')">💰 Cari</button>
   <button data-rol="rapor" onclick="komutCalistir('/halisaha')">🏟️ Halı Saha</button>
-  <button data-rol="rapor" onclick="komutCalistir('/cimento')">🧱 Çimento</button>
-  <button data-rol="hepsi" onclick="komutCalistir('/stok')">📦 Stok</button>
+  <button data-rol="cimento" onclick="komutCalistir('/cimento')">🧱 Çimento</button>
+  <button data-rol="stok" onclick="komutCalistir('/stok')">📦 Stok</button>
   <button data-rol="rapor" onclick="komutCalistir('/rapor')">📋 Rapor</button>
   <button data-rol="rapor" onclick="komutCalistir('/kayitlar')">📜 Kayıtlar</button>
-  <button data-rol="yazma" onclick="zFotoSec()">📷 Z Foto</button>
+  <button data-rol="zfoto" onclick="zFotoSec()">📷 Z Foto</button>
   <button data-rol="yonetici" onclick="sayimSor()">⚖️ Sayım</button>
   <button data-rol="hepsi" onclick="komutCalistir('/yardim')">❓ Komutlar</button>
 </div>
@@ -120,16 +120,23 @@ function rolUygula(user) {
   aktifKullanici = user;
   kimlikRozet.textContent = user.ad;
   kimlikRozet.classList.remove('gizli');
+  const r = user.rol || '';
   document.querySelectorAll('#komutCubugu button').forEach((btn) => {
     const req = btn.getAttribute('data-rol');
     let goster = true;
-    if (req === 'rapor' && user.rol === 'yazma') goster = false;
-    if (req === 'yonetici' && user.rol !== 'yonetici') goster = false;
-    if (req === 'yazma' && user.rol === 'okuma') goster = false;
+    if (req === 'rapor' && r !== 'yonetici' && r !== 'okuma') goster = false;
+    if (req === 'yonetici' && r !== 'yonetici') goster = false;
+    if (req === 'stok' && (r === 'yazma_cimento' || r === 'yazma_z')) goster = false;
+    if (req === 'cimento' && (r === 'yazma_stok' || r === 'yazma_z')) goster = false;
+    if (req === 'zfoto' && r !== 'yonetici' && r !== 'yazma_z') goster = false;
     btn.classList.toggle('gizli', !goster);
   });
-  if (user.rol === 'okuma') {
+  if (r === 'okuma') {
     girdi.placeholder = 'Komut yazın: /cari kadıköy, /halisaha toplam, /kayitlar...';
+  } else if (r === 'yazma_cimento') {
+    girdi.placeholder = 'Örn: 16/12/26 Kullanılan 4220 veya Gelen 26500...';
+  } else if (r === 'yazma_z') {
+    girdi.placeholder = 'Z raporu için yukarıdaki 📷 Z Foto tuşuna basın...';
   } else {
     girdi.placeholder = 'Mesaj yapıştırın veya /cari kadıköy yazın...';
   }
