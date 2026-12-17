@@ -494,6 +494,7 @@ async function gecmisYukle(sifirla = true) {
     const q = `${url}?token=${encodeURIComponent(token)}&cmd=gecmis&offset=${_gecmisState.offset}&limit=${_gecmisState.limit}${kimParam}`;
     const r = await fetch(q).then(x => x.json());
     if (!r.ok) throw new Error(r.hata || 'Geçmiş alınamadı');
+    if (!Array.isArray(r.kayitlar)) throw new Error('Apps Script eski sürümde (v4.9 dağıtımı gerekli).');
 
     _gecmisState.tumunuGorebilir = !!r.tumunuGorebilir;
     _gecmisState.toplam = Number(r.toplam) || 0;
