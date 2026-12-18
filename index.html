@@ -63,6 +63,9 @@
   .gonderen-etiket { font-size:11px; font-weight:700; margin-bottom:3px; display:block; }
   .gecmis-kanit { margin-top:6px; padding:6px 8px; background:rgba(0,0,0,0.22); border-left:3px solid var(--green); border-radius:6px; font-size:12.5px; color:#d9fdd3; white-space:pre-wrap; }
   .gecmis-kanit-ust { font-size:10.5px; color:#25D366; font-weight:600; margin-bottom:2px; display:block; }
+  a.gecmis-kanit-ust { text-decoration:underline; text-underline-offset:2px; cursor:pointer; width:fit-content; }
+  a.gecmis-kanit-ust:active { color:#9ff0cb; }
+  .satir-link { background:#182229; color:#25D366; border:1px solid #2a3942; padding:5px 10px; border-radius:8px; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:4px; }
 </style>
 </head>
 <body>
@@ -520,6 +523,15 @@
           const wpSatir = document.createElement('div');
           wpSatir.className = 'aksiyon';
           wpSatir.appendChild(wpLinkOlustur(y.wpMetin));
+          if (typeof y.url === 'string' && /^https:\/\/docs\.google\.com\/spreadsheets\//.test(y.url)) {
+            const satirLink = document.createElement('a');
+            satirLink.className = 'satir-link';
+            satirLink.href = y.url;
+            satirLink.target = '_blank';
+            satirLink.rel = 'noopener noreferrer';
+            satirLink.textContent = '🗂 E-tabloda satırı aç ↗';
+            wpSatir.appendChild(satirLink);
+          }
           kart.appendChild(wpSatir);
         }
         gecmisYukle(true);
@@ -779,10 +791,22 @@
     if (rec.ozet) {
       const kanit = document.createElement('div');
       kanit.className = 'gecmis-kanit';
-      const ust = document.createElement('span');
-      ust.className = 'gecmis-kanit-ust';
-      ust.textContent = '✓ ' + (rec.durum || 'YAZILDI') + ' (Tablo kaydı)';
-      kanit.appendChild(ust);
+      // Çalışan bir Bağlantı varsa (yönetici) "YAZILDI" ibaresi ilgili e-tablo satırını açar.
+      if (typeof rec.url === 'string' && /^https:\/\/docs\.google\.com\/spreadsheets\//.test(rec.url)) {
+        const ust = document.createElement('a');
+        ust.className = 'gecmis-kanit-ust linkli';
+        ust.href = rec.url;
+        ust.target = '_blank';
+        ust.rel = 'noopener noreferrer';
+        ust.title = 'E-tablodaki ilgili satırı aç';
+        ust.textContent = '✓ ' + (rec.durum || 'YAZILDI') + ' (Tablo kaydı) — satırı aç ↗';
+        kanit.appendChild(ust);
+      } else {
+        const ust = document.createElement('span');
+        ust.className = 'gecmis-kanit-ust';
+        ust.textContent = '✓ ' + (rec.durum || 'YAZILDI') + ' (Tablo kaydı)';
+        kanit.appendChild(ust);
+      }
       const oz = document.createElement('div');
       oz.textContent = rec.ozet;
       kanit.appendChild(oz);
