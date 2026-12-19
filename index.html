@@ -100,7 +100,8 @@
   <div class="balon bot" id="hosgeldinBalon"><div class="balon-metin">Hoş geldiniz. Tüm komutları görmek için yukarıdaki ❓ Komutlar tuşuna basabilirsiniz.</div></div>
 </div>
 
-<input type="file" id="zFotoInput" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="zFotoInputKamera" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="zFotoInputGaleri" accept="image/*" style="display:none">
 
 <footer>
   <textarea id="girdi" rows="2" placeholder="Mesaj yapıştırın veya /cari kadıköy yazın..." aria-label="Mesaj"></textarea>
@@ -139,6 +140,17 @@
       <button class="onay" id="zFotoGonderBtn" type="button">✅ Kaydet ve Yükle</button>
       <button class="iptal" id="zFotoIptalBtn" type="button">İptal</button>
     </div>
+  </div>
+</div>
+
+<!-- Z FOTO KAYNAK SEÇİMİ -->
+<div class="modal" id="zFotoKaynakModal" role="dialog" aria-modal="true" aria-labelledby="zFotoKaynakBaslik">
+  <div class="modal-ic">
+    <strong id="zFotoKaynakBaslik">📷 Z Raporu Fotoğrafı</strong>
+    <p class="ipucu">Fotoğrafı şimdi çekebilir ya da galerinizdeki hazır bir görseli seçebilirsiniz.</p>
+    <button class="onay" id="zFotoKameraBtn" type="button">📷 Kamera ile Çek</button>
+    <button class="onay" id="zFotoGaleriBtn" type="button" style="background:#2a3942;color:var(--text);">🖼️ Galeriden Seç</button>
+    <button class="iptal" id="zFotoKaynakIptalBtn" type="button">İptal</button>
   </div>
 </div>
 
@@ -609,7 +621,14 @@
       balonEkle('bot', 'ℹ️ Bu hesap için Z fotoğrafı yükleme yetkisi yok.');
       return;
     }
-    const inp = $('zFotoInput');
+    $('zFotoKaynakModal').classList.add('acik');
+  }
+
+  function zFotoKaynakKapat() { $('zFotoKaynakModal').classList.remove('acik'); }
+
+  function zFotoKaynakSec(kameraMi) {
+    zFotoKaynakKapat();
+    const inp = $(kameraMi ? 'zFotoInputKamera' : 'zFotoInputGaleri');
     inp.value = '';
     inp.click();
   }
@@ -974,7 +993,11 @@
     $('baglantiSilBtn').addEventListener('click', baglantiSil);
     $('inpToken').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ayarKaydet(); } });
 
-    $('zFotoInput').addEventListener('change', zFotoIslendi);
+    $('zFotoInputKamera').addEventListener('change', zFotoIslendi);
+    $('zFotoInputGaleri').addEventListener('change', zFotoIslendi);
+    $('zFotoKameraBtn').addEventListener('click', function () { zFotoKaynakSec(true); });
+    $('zFotoGaleriBtn').addEventListener('click', function () { zFotoKaynakSec(false); });
+    $('zFotoKaynakIptalBtn').addEventListener('click', zFotoKaynakKapat);
     $('zFotoGonderBtn').addEventListener('click', zFotoGonder);
     $('zFotoIptalBtn').addEventListener('click', zFotoKapat);
 
