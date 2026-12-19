@@ -1,6 +1,6 @@
 // Cari & Stok Asistanı - Service Worker
 // Ağ öncelikli: internet varken her zaman güncel dosyalar gelir; internet yoksa önbellekten açılır.
-const CACHE = 'cari-asistan-v6.1';
+const CACHE = 'cari-asistan-v6.2';
 const PRECACHE = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
