@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111b21">
+<title>Cari Defteri — Tahsilat</title>
+<style>
+  :root { --bg:#0b141a; --panel:#111b21; --card:#202c33; --green:#00a884; --text:#e9edef; --muted:#8696a0; --warn:#f59e0b; --err:#f87171; }
+  * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); font-size:14px; }
+  header { background:var(--panel); padding:10px 14px; display:flex; justify-content:space-between; align-items:center; gap:8px; position:sticky; top:0; z-index:5; border-bottom:1px solid #222d34; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:15px; }
+  .rozet { font-size:12px; color:var(--green); background:#182229; padding:3px 8px; border-radius:12px; }
+  a, button { font-size:13px; }
+  .btn { background:var(--card); color:var(--text); border:1px solid #2a3942; padding:7px 12px; border-radius:8px; cursor:pointer; }
+  .btn.ana { background:var(--green); color:#000; border-color:var(--green); font-weight:700; }
+  .btn.kirmizi { background:#4a2424; color:#ffd7d7; border-color:#6b3030; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .duzen { display:grid; grid-template-columns:320px 1fr; gap:12px; padding:12px; max-width:1300px; margin:0 auto; align-items:start; }
+  @media (max-width:820px) { .duzen { grid-template-columns:1fr; } }
+  .kart { background:var(--panel); border:1px solid #222d34; border-radius:10px; padding:12px; }
+  .kart h2 { font-size:14px; margin:0 0 8px; }
+  .cari-liste { max-height:62vh; overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
+  .cari-satir { display:flex; justify-content:space-between; gap:8px; width:100%; text-align:left; background:transparent; border:1px solid transparent; border-radius:8px; padding:8px; cursor:pointer; color:var(--text); }
+  .cari-satir:hover { background:var(--card); }
+  .cari-satir.secili { background:var(--card); border-color:var(--green); }
+  .cari-ad { font-weight:600; font-size:13px; }
+  .cari-alt { font-size:11px; color:var(--muted); }
+  .tutar-poz { color:#fbbf24; font-weight:700; }
+  .tutar-neg { color:#34d399; font-weight:700; }
+  .form-satir { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .form-satir label { display:flex; flex-direction:column; gap:3px; font-size:11.5px; color:var(--muted); flex:1 1 140px; }
+  input, select { background:var(--card); color:var(--text); border:1px solid #2a3942; padding:9px 10px; border-radius:8px; font-size:14px; width:100%; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { padding:6px 5px; border-bottom:1px solid #222d34; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:11px; }
+  .sag { text-align:right; white-space:nowrap; }
+  .muted { color:var(--muted); font-size:12px; }
+  .hata { color:var(--err); white-space:pre-wrap; margin:6px 0; }
+  .ok { color:#34d399; white-space:pre-wrap; }
+  .onizleme { margin-top:10px; border:1px solid var(--green); border-radius:10px; padding:10px; background:#0f181d; }
+  .onizleme-baslik { font-weight:700; margin-bottom:6px; }
+  .toplam { display:flex; justify-content:space-between; margin-top:8px; font-weight:600; flex-wrap:wrap; gap:6px; }
+  .tablo-sar { overflow-x:auto; }
+  .rozet-gri { font-size:11px; background:#2a3942; border-radius:6px; padding:1px 6px; color:var(--muted); }
+  .silik { opacity:.55; text-decoration:line-through; }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <h1>💰 Cari Defteri</h1>
+    <span id="kullaniciRozet" class="rozet" style="display:none"></span>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+    <a class="btn" href="./index.html" style="text-decoration:none;">← Asistan</a>
+    <button type="button" class="btn" id="yenileBtn">🔄 Yenile</button>
+  </div>
+</header>
+
+<div id="genelHata" class="hata" style="padding:0 12px;"></div>
+
+<div class="duzen">
+  <div class="kart">
+    <h2>Cariler <span class="muted" id="ozetBilgi"></span></h2>
+    <div class="cari-liste" id="cariListe"><div class="muted">⏳ Yükleniyor...</div></div>
+  </div>
+
+  <div id="detayAlan">
+    <div class="kart" id="bosKart"><div class="muted">Soldan bir cari seçin veya aşağıdan ödeme girin.</div></div>
+
+    <div class="kart" id="odemeKart" style="margin-bottom:12px;">
+      <h2>Yeni Tahsilat (KDV hariç net tutar)</h2>
+      <div class="form-satir">
+        <label>Cari
+          <select id="inpCari"></select>
+        </label>
+        <label>Tarih
+          <input id="inpTarih" type="date">
+        </label>
+        <label>Tutar (₺, KDV hariç net)
+          <input id="inpTutar" type="text" inputmode="decimal" autocomplete="off" placeholder="Örn: 1.000.000">
+        </label>
+      </div>
+      <div class="form-satir">
+        <label>Yöntem
+          <select id="inpYontem">
+            <option value="HAVALE">HAVALE</option>
+            <option value="EFT">EFT</option>
+            <option value="NAKIT">NAKİT</option>
+            <option value="CEK">ÇEK</option>
+            <option value="DIGER">DİĞER</option>
+          </select>
+        </label>
+        <label>Referans
+          <input id="inpReferans" type="text" maxlength="200" autocomplete="off" placeholder="Dekont / çek no">
+        </label>
+        <label>Açıklama
+          <input id="inpAciklama" type="text" maxlength="200" autocomplete="off" placeholder="Opsiyonel">
+        </label>
+      </div>
+      <div class="hata" id="odemeHata"></div>
+      <button type="button" class="btn ana" id="onizleBtn">🔍 Önizle</button>
+      <div id="onizlemeAlan"></div>
+    </div>
+
+    <div class="kart" id="ekstreKart" style="display:none; margin-bottom:12px;">
+      <h2 id="ekstreBaslik">Ekstre</h2>
+      <div id="ekstreOzet" class="muted" style="margin-bottom:6px;"></div>
+      <div class="tablo-sar"><table id="ekstreTablo"></table></div>
+    </div>
+
+    <div class="kart" id="odemeListeKart">
+      <h2>Son Tahsilatlar</h2>
+      <div class="tablo-sar"><table id="odemeTablo"></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var durum = { sid: null, kullanici: null, cariler: [], secili: null, sonOnizleme: null, tutarKdv: 1.2 };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function fmt(n) {
+    var x = Number(n);
+    if (!isFinite(x)) return '-';
+    return x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺';
+  }
+  function hataGoster(id, msg) { $(id).textContent = msg || ''; }
+  function cfg() { return { url: localStorage.getItem('cs_url') || '', token: localStorage.getItem('cs_tok') || '' }; }
+  function yeniId() {
+    var r;
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') r = window.crypto.randomUUID().replace(/-/g, '').slice(0, 24);
+    else r = (Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10)).slice(0, 24);
+    return 'cari_' + r;
+  }
+  function bugunIso() {
+    var p = {};
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .formatToParts(new Date()).forEach(function (x) { if (x.type !== 'literal') p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day;
+  }
+
+  async function api(govde) {
+    var c = cfg();
+    if (!c.url) throw new Error('Sunucu adresi yok. Ana uygulamada Ayarlar\'dan giriş yapın.');
+    var resp = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(govde), redirect: 'follow' });
+    if (!resp.ok) throw new Error('Sunucu hatası (HTTP ' + resp.status + ')');
+    var txt = await resp.text();
+    try { return JSON.parse(txt); } catch (e) { throw new Error('Sunucudan beklenmeyen yanıt geldi. Yeni sürüm dağıtıldı mı?'); }
+  }
+
+  async function giris() {
+    var c = cfg();
+    if (!c.token) throw new Error('Kullanıcı şifresi yok. Ana uygulamada Ayarlar\'dan giriş yapın.');
+    var sid = sessionStorage.getItem('cs_sid');
+    if (sid) { durum.sid = sid; return; }
+    var r = await api({ action: 'giris', token: c.token });
+    if (!r.ok) throw new Error(r.hata || 'Giriş başarısız.');
+    durum.sid = r.sid; sessionStorage.setItem('cs_sid', r.sid);
+    durum.kullanici = r.user;
+    $('kullaniciRozet').textContent = r.user.ad;
+    $('kullaniciRozet').style.display = '';
+  }
+
+  async function istek(govde) {
+    if (!durum.sid) await giris();
+    var r = await api(Object.assign({ sid: durum.sid }, govde));
+    if (r && r.oturumGecersiz) {
+      sessionStorage.removeItem('cs_sid'); durum.sid = null;
+      await giris();
+      r = await api(Object.assign({ sid: durum.sid }, govde));
+    }
+    return r;
+  }
+
+  function cariIdBul(adVeyaId) {
+    var q = String(adVeyaId || '').trim();
+    var c = durum.cariler.find(function (x) { return x.cariId === q || x.ad === q; });
+    return c ? c.cariId : q;
+  }
+
+  async function listeleriYukle() {
+    hataGoster('genelHata', '');
+    var r = await istek({ action: 'cariListe' });
+    if (!r.ok) throw new Error(r.hata || 'Liste alınamadı.');
+    durum.kullanici = durum.kullanici; durum.tutarKdv = r.kdvOrani || 1.2;
+    durum.cariler = r.tumCariler || [];
+    $('ozetBilgi').textContent = 'Toplam alacak: ' + fmt(r.toplamBakiye);
+    var kap = $('cariListe'); kap.textContent = '';
+    var liste = r.cariler || [];
+    if (!liste.length) { kap.appendChild(el('div', 'muted', 'Kayıtlı cari yok.')); }
+    liste.forEach(function (c) {
+      var b = el('button', 'cari-satir' + (durum.secili === c.cariId ? ' secili' : ''));
+      b.type = 'button';
+      var sol = el('div');
+      sol.appendChild(el('div', 'cari-ad', c.ad));
+      sol.appendChild(el('div', 'cari-alt', c.acikAdet + ' açık teslimat' + (c.avans > 0 ? ' | Avans: ' + fmt(c.avans) : '')));
+      var sag = el('div', 'sag');
+      sag.appendChild(el('div', c.bakiyeK < 0 ? 'tutar-neg' : 'tutar-poz', fmt(c.bakiye)));
+      sag.appendChild(el('div', 'cari-alt', 'KDV dahil ' + fmt(c.brut)));
+      b.appendChild(sol); b.appendChild(sag);
+      b.addEventListener('click', function () { cariSec(c.cariId); });
+      kap.appendChild(b);
+    });
+    var sel = $('inpCari');
+    var onceki = sel.value;
+    sel.textContent = '';
+    (r.tumCariler || []).forEach(function (c) {
+      var o = el('option', null, c.ad + ' (' + c.cariId + ')');
+      o.value = c.cariId;
+      sel.appendChild(o);
+    });
+    if (durum.secili) sel.value = durum.secili;
+    else if (onceki) sel.value = onceki;
+    await odemeleriYukle();
+  }
+
+  async function odemeleriYukle() {
+    var r = await istek({ action: 'cariOdemeler' });
+    if (!r.ok) return;
+    var t = $('odemeTablo'); t.textContent = '';
+    var hr = el('tr');
+    ['No', 'Tarih', 'Cari', 'Tutar', 'Yöntem', 'Ref', ''].forEach(function (h) { hr.appendChild(el('th', null, h)); });
+    t.appendChild(hr);
+    (r.odemeler || []).forEach(function (o) {
+      var tr = el('tr', o.iptal ? 'silik' : '');
+      tr.appendChild(el('td', null, o.odemeId));
+      tr.appendChild(el('td', null, o.tarih));
+      tr.appendChild(el('td', null, o.ad));
+      tr.appendChild(el('td', 'sag', fmt(o.tutar)));
+      tr.appendChild(el('td', null, o.yontem));
+      tr.appendChild(el('td', null, o.referans || ''));
+      var td = el('td');
+      if (!o.iptal) {
+        var ib = el('button', 'btn kirmizi', 'İptal');
+        ib.type = 'button';
+        ib.addEventListener('click', function () { odemeIptal(o); });
+        td.appendChild(ib);
+      } else td.appendChild(el('span', 'rozet-gri', 'İptal'));
+      tr.appendChild(td);
+      t.appendChild(tr);
+    });
+  }
+
+  async function cariSec(cariId) {
+    durum.secili = cariId;
+    $('inpCari').value = cariId;
+    document.querySelectorAll('.cari-satir').forEach(function (b) { b.classList.remove('secili'); });
+    var r = await istek({ action: 'cariEkstre', cari: cariId });
+    if (!r.ok) { hataGoster('genelHata', r.hata || 'Ekstre alınamadı.'); return; }
+    $('ekstreKart').style.display = '';
+    $('ekstreBaslik').textContent = '📄 ' + r.ad + ' — Ekstre';
+    $('ekstreOzet').textContent = 'Kalan bakiye (net): ' + fmt(r.bakiye) + (r.avans > 0 ? ' | Avans: ' + fmt(r.avans) : '');
+    var t = $('ekstreTablo'); t.textContent = '';
+    var hr = el('tr');
+    ['Tarih', 'Tür', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'].forEach(function (h) { hr.appendChild(el('th', h.indexOf('Borç') >= 0 || h.indexOf('Alacak') >= 0 || h === 'Bakiye' ? 'sag' : null, h)); });
+    t.appendChild(hr);
+    (r.satirlar || []).forEach(function (s) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, s.tarih));
+      tr.appendChild(el('td', null, s.tur));
+      tr.appendChild(el('td', null, s.aciklama));
+      tr.appendChild(el('td', 'sag', s.borc ? fmt(s.borc) : ''));
+      tr.appendChild(el('td', 'sag', s.alacak ? fmt(s.alacak) : ''));
+      tr.appendChild(el('td', 'sag', fmt(s.bakiye)));
+      t.appendChild(tr);
+    });
+    $('cariListe').querySelectorAll('.cari-satir').forEach(function (b) { b.classList.remove('secili'); });
+    // seçili satırı işaretle (yeniden çizim)
+    listeleriYukleSirali();
+  }
+
+  async function listeleriYukleSirali() {
+    // sadece seçim vurgusunu güncelle (listeyi baştan çekmeden)
+    var r = await istek({ action: 'cariListe' });
+    if (!r.ok) return;
+    durum.tutarKdv = r.kdvOrani || 1.2;
+    durum.cariler = r.tumCariler || [];
+    $('ozetBilgi').textContent = 'Toplam alacak: ' + fmt(r.toplamBakiye);
+    var kap = $('cariListe'); kap.textContent = '';
+    (r.cariler || []).forEach(function (c) {
+      var b = el('button', 'cari-satir' + (durum.secili === c.cariId ? ' secili' : ''));
+      b.type = 'button';
+      var sol = el('div');
+      sol.appendChild(el('div', 'cari-ad', c.ad));
+      sol.appendChild(el('div', 'cari-alt', c.acikAdet + ' açık teslimat' + (c.avans > 0 ? ' | Avans: ' + fmt(c.avans) : '')));
+      var sag = el('div', 'sag');
+      sag.appendChild(el('div', c.bakiyeK < 0 ? 'tutar-neg' : 'tutar-poz', fmt(c.bakiye)));
+      sag.appendChild(el('div', 'cari-alt', 'KDV dahil ' + fmt(c.brut)));
+      b.appendChild(sol); b.appendChild(sag);
+      b.addEventListener('click', function () { cariSec(c.cariId); });
+      kap.appendChild(b);
+    });
+  }
+
+  function onizlemeCiz(r) {
+    var alan = $('onizlemeAlan'); alan.textContent = '';
+    var box = el('div', 'onizleme');
+    box.appendChild(el('div', 'onizleme-baslik', 'Önizleme: ' + r.ad + ' — ' + fmt(r.tutar) + ' (' + r.tarih.split('-').reverse().join('.') + ', ' + r.yontem + ')'));
+    var plan = r.plan || [];
+    if (!plan.length) {
+      box.appendChild(el('div', 'muted', 'Açık teslimat yok. Ödemenin tamamı AVANS olarak kalacak: ' + fmt(r.tutar)));
+    } else {
+      var sar = el('div', 'tablo-sar');
+      var t = el('table');
+      var hr = el('tr');
+      ['Teslimat', 'Kaynak', 'Stok', 'Palet', 'm²', 'Teslimat Tutarı', 'Düşen', 'Teslimatın Kalanı', 'Tür'].forEach(function (h, i) {
+        hr.appendChild(el('th', i >= 5 && i <= 7 ? 'sag' : null, h));
+      });
+      t.appendChild(hr);
+      plan.forEach(function (x) {
+        var tr = el('tr');
+        tr.appendChild(el('td', null, x.teslimatTarihi));
+        tr.appendChild(el('td', null, x.kaynak));
+        tr.appendChild(el('td', null, x.stok));
+        tr.appendChild(el('td', 'sag', String(x.palet)));
+        tr.appendChild(el('td', 'sag', String(x.m2)));
+        tr.appendChild(el('td', 'sag', fmt(x.teslimatTutar)));
+        tr.appendChild(el('td', 'sag', fmt(x.dusen)));
+        tr.appendChild(el('td', 'sag', fmt(x.kalan)));
+        tr.appendChild(el('td', null, (x.yontem === 'AVANS' ? 'Avans' : 'FIFO') + ' ' + (x.etkinTarih || '')));
+        t.appendChild(tr);
+      });
+      sar.appendChild(t); box.appendChild(sar);
+    }
+    var top = el('div', 'toplam');
+    top.appendChild(el('span', null, 'Avans: ' + fmt(r.avans) + ' | Açık kalan: ' + fmt(r.acik)));
+    box.appendChild(top);
+    var aks = el('div', 'form-satir'); aks.style.marginTop = '10px';
+    var iptal = el('button', 'btn', 'Vazgeç'); iptal.type = 'button';
+    var onay = el('button', 'btn ana', '✅ Onayla ve Yaz'); onay.type = 'button';
+    iptal.addEventListener('click', function () { durum.sonOnizleme = null; alan.textContent = ''; });
+    onay.addEventListener('click', function () { odemeYaz(onay, iptal); });
+    aks.appendChild(onay); aks.appendChild(iptal);
+    box.appendChild(aks);
+    box.appendChild(el('div', 'hata', ''));
+    alan.appendChild(box);
+  }
+
+  async function onizle() {
+    hataGoster('odemeHata', ''); $('onizlemeAlan').textContent = ''; durum.sonOnizleme = null;
+    var cari = $('inpCari').value;
+    var tutar = $('inpTutar').value.trim();
+    var tarih = $('inpTarih').value;
+    if (!cari) { hataGoster('odemeHata', 'Cari seçin.'); return; }
+    if (!tutar) { hataGoster('odemeHata', 'Tutar girin.'); return; }
+    if (!tarih) { hataGoster('odemeHata', 'Tarih seçin.'); return; }
+    $('onizleBtn').disabled = true;
+    try {
+      var r = await istek({ action: 'cariOnizle', cari: cari, tutar: tutar, tarih: tarih, yontem: $('inpYontem').value, referans: $('inpReferans').value.trim(), aciklama: $('inpAciklama').value.trim() });
+      if (!r.ok) { hataGoster('odemeHata', '❌ ' + (r.hata || 'Önizleme yapılamadı.')); return; }
+      durum.sonOnizleme = { r: r, cari: cari, tutar: tutar, tarih: tarih, yontem: $('inpYontem').value, referans: $('inpReferans').value.trim(), aciklama: $('inpAciklama').value.trim(), id: yeniId() };
+      onizlemeCiz(r);
+    } catch (e) { hataGoster('odemeHata', '❌ ' + e.message); }
+    finally { $('onizleBtn').disabled = false; }
+  }
+
+  async function odemeYaz(onayBtn, iptalBtn) {
+    var o = durum.sonOnizleme;
+    if (!o) return;
+    onayBtn.disabled = true; iptalBtn.disabled = true;
+    try {
+      var r = await istek({ action: 'cariOdemeYaz', id: o.id, cari: o.cari, tutar: o.tutar, tarih: o.tarih, yontem: o.yontem, referans: o.referans, aciklama: o.aciklama, planHash: o.r.hash });
+      if (!r.ok) {
+        hataGoster('odemeHata', '❌ ' + (r.hata || 'Kaydedilemedi.'));
+        onayBtn.disabled = false; iptalBtn.disabled = false;
+        return;
+      }
+      hataGoster('odemeHata', '');
+      var alan = $('onizlemeAlan'); alan.textContent = '';
+      var box = el('div', 'onizleme');
+      box.appendChild(el('div', 'ok', r.mesaj || ('✅ Kaydedildi: ' + r.odemeId)));
+      box.appendChild(el('div', 'muted', 'Ödeme No: ' + r.odemeId + ' | Cari bakiyesi (net): ' + fmt(r.bakiye) + ' | Avans: ' + fmt(r.toplamAvans || 0)));
+      alan.appendChild(box);
+      durum.sonOnizleme = null;
+      $('inpTutar').value = ''; $('inpReferans').value = ''; $('inpAciklama').value = '';
+      if (durum.secili) await cariSec(durum.secili); else await listeleriYukle();
+      await odemeleriYukle();
+    } catch (e) {
+      hataGoster('odemeHata', '❌ ' + e.message + ' (aynı istek tekrar denenebilir; çift kayıt oluşmaz)');
+      onayBtn.disabled = false; iptalBtn.disabled = false;
+    }
+  }
+
+  async function odemeIptal(o) {
+    var neden = window.prompt('İptal nedeni (zorunlu):', '');
+    if (neden === null) return;
+    neden = neden.trim();
+    if (!neden) { window.alert('İptal nedeni zorunlu.'); return; }
+    if (!window.confirm(o.odemeId + ' / ' + fmt(o.tutar) + ' iptal edilecek. Emin misiniz?')) return;
+    try {
+      var r = await istek({ action: 'cariOdemeIptal', odemeId: o.odemeId, neden: neden });
+      if (!r.ok) { window.alert(r.hata || 'İptal edilemedi.'); return; }
+      await listeleriYukle();
+      if (durum.secili) await cariSec(durum.secili);
+    } catch (e) { window.alert(e.message); }
+  }
+
+  async function basla() {
+    try {
+      await giris();
+      $('inpTarih').value = bugunIso();
+      await listeleriYukle();
+      if (durum.cariler.length && !durum.secili) {
+        var ilk = (document.querySelector('.cari-satir'));
+        // ilk cari seçili gelsin
+        var l = await istek({ action: 'cariListe' });
+        if (l.ok && l.cariler && l.cariler.length) await cariSec(l.cariler[0].cariId);
+      }
+    } catch (e) { hataGoster('genelHata', '❌ ' + e.message); }
+  }
+
+  $('onizleBtn').addEventListener('click', onizle);
+  $('yenileBtn').addEventListener('click', function () { listeleriYukle().then(function () { if (durum.secili) cariSec(durum.secili); }).catch(function (e) { hataGoster('genelHata', e.message); }); });
+  $('inpCari').addEventListener('change', function () { if ($('inpCari').value) cariSec($('inpCari').value); });
+  $('inpTutar').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); onizle(); } });
+  basla();
+})();
+</script>
+</body>
+</html>
