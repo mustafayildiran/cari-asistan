@@ -76,6 +76,7 @@
     <span id="kimlikRozet" class="kimlik-rozet gizli"></span>
   </div>
   <div style="display:flex;gap:6px;align-items:center;">
+    <a class="btn-sm gizli" id="cariDefteriLink" href="./cari.html" style="text-decoration:none;" title="Cari Defteri & Tahsilat">💰 Cari Defteri</a>
     <button class="btn-sm" id="yenileBtn" type="button" title="Geçmişi yenile" aria-label="Geçmişi yenile">🔄</button>
     <button class="btn-sm" id="ayarBtn" type="button">⚙️ Ayarlar</button>
   </div>
@@ -86,9 +87,8 @@
   <button type="button" data-cmd="halisaha">🏟️ Halı Saha</button>
   <button type="button" data-cmd="cimento">🧱 Çimento</button>
   <button type="button" data-cmd="stok">📦 Stok</button>
+  <button type="button" data-cmd="zfoto">📷 Z Raporu</button>
   <button type="button" data-cmd="rapor">📋 Rapor</button>
-  <button type="button" data-cmd="kayitlar">📜 Kayıtlar</button>
-  <button type="button" data-cmd="zfoto">📷 Z Foto</button>
   <button type="button" data-cmd="sayim">⚖️ Sayım</button>
   <button type="button" data-cmd="yardim">❓ Komutlar</button>
 </div>
@@ -296,9 +296,11 @@
   // ---------- ROL / ARAYÜZ ----------
   function rolUygula() {
     const u = durum.kullanici;
-    if (!u) { kimlikRozet.classList.add('gizli'); return; }
+    if (!u) { kimlikRozet.classList.add('gizli'); $('cariDefteriLink').classList.add('gizli'); return; }
     kimlikRozet.textContent = u.ad;
     kimlikRozet.classList.remove('gizli');
+    // Cari Defteri bağlantısı yalnızca yönetici ve okuma rolüne görünür (sunucu da aynı kuralı uygular)
+    $('cariDefteriLink').classList.toggle('gizli', u.rol !== 'yonetici' && u.rol !== 'okuma');
     document.querySelectorAll('#komutCubugu button').forEach(function (btn) {
       const cmd = btn.getAttribute('data-cmd');
       btn.classList.toggle('gizli', durum.komutlar.indexOf(cmd) < 0);
