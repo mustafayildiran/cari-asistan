@@ -268,7 +268,10 @@
     durum.secili = cariId;
     $('inpCari').value = cariId;
     seciliVurgula();
+    // ekstre yalnızca kullanıcı seçtiğinde yüklenir (başlangıçta hiçbir cari açık gelmez)
+    $('ekstreBaslik').textContent = '';
     $('ekstreOzet').textContent = '⏳ Ekstre yükleniyor...';
+    $('ekstreTablo').textContent = '';
     $('ekstreKart').style.display = '';
     var r = await istek({ action: 'cariEkstre', cari: cariId });
     if (!r.ok) { hataGoster('genelHata', r.hata || 'Ekstre alınamadı.'); return; }
@@ -280,6 +283,9 @@
     ['Tarih', 'Tür', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'].forEach(function (h) { hr.appendChild(el('th', h.indexOf('Borç') >= 0 || h.indexOf('Alacak') >= 0 || h === 'Bakiye' ? 'sag' : null, h)); });
     t.appendChild(hr);
     var satirlar = (r.satirlar || []).slice().reverse(); // en yeni üstte
+    if (!satirlar.length) {
+      var bos = el('tr'); var td = el('td', 'muted', 'Bu cari için hareket yok.'); td.colSpan = 6; bos.appendChild(td); t.appendChild(bos);
+    }
     satirlar.forEach(function (s) {
       var tr = el('tr');
       tr.appendChild(el('td', null, s.tarih));
@@ -400,10 +406,10 @@
       await giris();
       $('inpTarih').value = bugunIso();
       $('cariListe').textContent = '⏳ Yükleniyor...';
-      var l = await listeleriYukle(); // tek istek: liste + son ödemeler
-      if (l && l.cariler && l.cariler.length && !durum.secili) {
-        await cariSec(l.cariler[0].cariId);
-      }
+      await listeleriYukle(); // sadece liste + son ödemeler; ekstre kullanıcı cari seçince gelir
+      $('ekstreKart').style.display = 'none';
+      $('ekstreOzet').textContent = '';
+      $('ekstreTablo').textContent = '';
     } catch (e) { hataGoster('genelHata', '❌ ' + e.message); }
   }
 
