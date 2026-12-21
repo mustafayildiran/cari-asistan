@@ -189,14 +189,16 @@
     var c = cfg();
     if (!c.token) throw new Error('Kullanıcı şifresi yok. Ana uygulamada Ayarlar\'dan giriş yapın.');
     var sid = sessionStorage.getItem('cs_sid');
-    if (sid) {
+    var rolKayitli = sessionStorage.getItem('cs_rol') || '';
+    if (sid && rolKayitli) {
       durum.sid = sid;
       var ad = sessionStorage.getItem('cs_ad') || '';
-      var rol = sessionStorage.getItem('cs_rol') || '';
-      if (ad) { durum.kullanici = { ad: ad, rol: rol }; $('kullaniciRozet').textContent = ad; $('kullaniciRozet').style.display = ''; }
-      rolDugmeleri(rol);
+      if (ad) { durum.kullanici = { ad: ad, rol: rolKayitli }; $('kullaniciRozet').textContent = ad; $('kullaniciRozet').style.display = ''; }
+      rolDugmeleri(rolKayitli);
       return;
     }
+    // Eski oturumda rol kayıtlı değilse (yeni sürüme geçişte) token ile taze giriş yap: rol sunucudan gelir
+    if (sid && !rolKayitli) { sessionStorage.removeItem('cs_sid'); }
     var r = await api({ action: 'giris', token: c.token });
     if (!r.ok) throw new Error(r.hata || 'Giriş başarısız.');
     durum.sid = r.sid; sessionStorage.setItem('cs_sid', r.sid);
