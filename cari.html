@@ -48,6 +48,10 @@
   .tablo-sar { overflow-x:auto; }
   .rozet-gri { font-size:11px; background:#2a3942; border-radius:6px; padding:1px 6px; color:var(--muted); }
   .silik { opacity:.55; text-decoration:line-through; }
+  .gizli { display:none !important; }
+  .fifo-satir { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px; border:1px solid #6b4a12; border-radius:8px; background:#2a2210; margin-bottom:6px; flex-wrap:wrap; }
+  .fifo-satir span { font-size:12.5px; line-height:1.45; }
+  @media (max-width:820px) { .duzen { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -59,6 +63,7 @@
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
     <a class="btn" href="./index.html" style="text-decoration:none;">← Asistan</a>
+    <button type="button" class="btn gizli" id="fifoBtn" title="FIFO sırası bozulmuş mu kontrol et">🔍 FIFO Kontrol</button>
     <button type="button" class="btn" id="yenileBtn">🔄 Yenile</button>
   </div>
 </header>
@@ -72,6 +77,14 @@
   </div>
 
   <div id="detayAlan">
+    <div class="kart" id="fifoKart" style="display:none; margin-bottom:12px;">
+      <div class="kart-ust-satir">
+        <h2 style="margin:0;">🔍 FIFO Kontrolü</h2>
+        <button type="button" class="btn" id="fifoKapatBtn">✕ Kapat</button>
+      </div>
+      <div id="fifoIcerik"></div>
+    </div>
+
     <div class="kart" id="bosKart"><div class="muted">Soldan bir cari seçin veya aşağıdan ödeme girin.</div></div>
 
     <div class="kart" id="odemeKart" style="margin-bottom:12px;">
@@ -176,13 +189,67 @@
     var c = cfg();
     if (!c.token) throw new Error('Kullanıcı şifresi yok. Ana uygulamada Ayarlar\'dan giriş yapın.');
     var sid = sessionStorage.getItem('cs_sid');
-    if (sid) { durum.sid = sid; return; }
+    if (sid) {
+      durum.sid = sid;
+      var ad = sessionStorage.getItem('cs_ad') || '';
+      var rol = sessionStorage.getItem('cs_rol') || '';
+      if (ad) { durum.kullanici = { ad: ad, rol: rol }; $('kullaniciRozet').textContent = ad; $('kullaniciRozet').style.display = ''; }
+      rolDugmeleri(rol);
+      return;
+    }
     var r = await api({ action: 'giris', token: c.token });
     if (!r.ok) throw new Error(r.hata || 'Giriş başarısız.');
     durum.sid = r.sid; sessionStorage.setItem('cs_sid', r.sid);
     durum.kullanici = r.user;
+    sessionStorage.setItem('cs_ad', r.user.ad || '');
+    sessionStorage.setItem('cs_rol', r.user.rol || '');
     $('kullaniciRozet').textContent = r.user.ad;
     $('kullaniciRozet').style.display = '';
+    rolDugmeleri(r.user.rol);
+  }
+
+  function rolDugmeleri(rol) {
+    // FIFO kontrol / yeniden dengeleme yalnızca yöneticiye görünür (sunucu da aynı kuralı uygular)
+    $('fifoBtn').classList.toggle('gizli', rol !== 'yonetici');
+  }
+
+  function tarihYazi(iso) { return String(iso || '').split('-').reverse().join('.'); }
+
+  async function fifoKontrol() {
+    var kart = $('fifoKart'); var ic = $('fifoIcerik');
+    kart.style.display = ''; ic.textContent = '⏳ FIFO kontrol ediliyor...';
+    try {
+      var r = await istek({ action: 'cariFifoKontrol' });
+      if (!r.ok) { ic.textContent = '❌ ' + (r.hata || 'Kontrol yapılamadı.'); return; }
+      ic.textContent = '';
+      if (r.temiz) {
+        ic.appendChild(el('div', 'ok', '✅ FIFO uyumlu: sorun yok. Tüm ödemeler en eski borçtan başlayarak dağıtılmış.'));
+        return;
+      }
+      ic.appendChild(el('div', 'muted', r.bulgular.length + ' caride FIFO uyumsuzluğu var. "Yeniden Dengele" o carinin ödemelerini tarih sırasına göre baştan dağıtır; satır silinmez, toplam bakiye değişmez.'));
+      r.bulgular.forEach(function (b) {
+        var sat = el('div', 'fifo-satir');
+        var span = el('span');
+        span.textContent = '⚠️ ' + b.ad + ' — ' + tarihYazi(b.acikTarih) + ' tarihli satır ' + fmt(b.acikTutar) + ' açık iken, daha yeni tarihli ' + b.ihlalSayisi + ' satıra ödeme yazılmış.';
+        var btn = el('button', 'btn ana', '⟳ Yeniden Dengele');
+        btn.type = 'button';
+        btn.addEventListener('click', function () { yenidenDengele(b, btn); });
+        sat.appendChild(span); sat.appendChild(btn);
+        ic.appendChild(sat);
+      });
+    } catch (e) { ic.textContent = '❌ ' + e.message; }
+  }
+
+  async function yenidenDengele(b, btn) {
+    if (!window.confirm(b.ad + ' için FIFO yeniden dengelensin mi?\n\nÖdemeler tarih sırasına göre baştan dağıtılacak. Satır silinmez; toplam bakiye değişmez.')) return;
+    btn.disabled = true; btn.textContent = '⏳ Dengeleniyor...';
+    try {
+      var r = await istek({ action: 'cariYenidenDengele', cariId: b.cariId });
+      if (!r.ok) { window.alert(r.hata || 'Yeniden dengelenemedi.'); btn.disabled = false; btn.textContent = '⟳ Yeniden Dengele'; return; }
+      await listeleriYukle();
+      if (durum.secili === b.cariId) await cariSec(b.cariId);
+      await fifoKontrol();
+    } catch (e) { window.alert(e.message); btn.disabled = false; btn.textContent = '⟳ Yeniden Dengele'; }
   }
 
   async function istek(govde) {
@@ -453,6 +520,8 @@
   }
 
   $('onizleBtn').addEventListener('click', onizle);
+  $('fifoBtn').addEventListener('click', fifoKontrol);
+  $('fifoKapatBtn').addEventListener('click', function () { $('fifoKart').style.display = 'none'; $('fifoIcerik').textContent = ''; });
   $('ekstreKapatBtn').addEventListener('click', ekstreKapat);
   $('ekstreGizleBtn').addEventListener('click', ekstreGizleAc);
   $('yenileBtn').addEventListener('click', function () {
