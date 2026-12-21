@@ -77,6 +77,7 @@
   </div>
   <div style="display:flex;gap:6px;align-items:center;">
     <a class="btn-sm gizli" id="cariDefteriLink" href="./cari.html" style="text-decoration:none;" title="Cari Defteri & Tahsilat">💰 Cari Defteri</a>
+    <button class="btn-sm gizli" id="fifoBtn" type="button" title="FIFO sırası bozulmuş mu kontrol et">🔍 FIFO Kontrol</button>
     <button class="btn-sm" id="yenileBtn" type="button" title="Geçmişi yenile" aria-label="Geçmişi yenile">🔄</button>
     <button class="btn-sm" id="ayarBtn" type="button">⚙️ Ayarlar</button>
   </div>
@@ -296,11 +297,13 @@
   // ---------- ROL / ARAYÜZ ----------
   function rolUygula() {
     const u = durum.kullanici;
-    if (!u) { kimlikRozet.classList.add('gizli'); $('cariDefteriLink').classList.add('gizli'); return; }
+    if (!u) { kimlikRozet.classList.add('gizli'); $('cariDefteriLink').classList.add('gizli'); $('fifoBtn').classList.add('gizli'); return; }
     kimlikRozet.textContent = u.ad;
     kimlikRozet.classList.remove('gizli');
     // Cari Defteri bağlantısı yalnızca yönetici ve okuma rolüne görünür (sunucu da aynı kuralı uygular)
     $('cariDefteriLink').classList.toggle('gizli', u.rol !== 'yonetici' && u.rol !== 'okuma');
+    // FIFO kontrol / yeniden dengeleme yalnızca yöneticiye
+    $('fifoBtn').classList.toggle('gizli', u.rol !== 'yonetici');
     document.querySelectorAll('#komutCubugu button').forEach(function (btn) {
       const cmd = btn.getAttribute('data-cmd');
       btn.classList.toggle('gizli', durum.komutlar.indexOf(cmd) < 0);
@@ -949,6 +952,52 @@
     }
   }
 
+  // ---------- FIFO KONTROL / YENİDEN DENGELE (yönetici) ----------
+  function fifoYazi(iso) { return String(iso || '').split('-').reverse().join('.'); }
+
+  async function fifoKontrolCalistir() {
+    const b = balonEkle('bot', '⏳ FIFO kontrol ediliyor...');
+    try {
+      const r = await oturumluIstek({ action: 'cariFifoKontrol' });
+      if (!r.ok) { balonGuncelle(b, '❌ ' + (r.hata || 'Kontrol yapılamadı.')); return; }
+      if (r.temiz) {
+        balonGuncelle(b, '✅ FIFO uyumlu: sorun yok. Tüm ödemeler en eski borçtan başlayarak dağıtılmış.');
+        return;
+      }
+      balonGuncelle(b, '⚠️ ' + r.bulgular.length + ' caride FIFO uyumsuzluğu var. "Yeniden Dengele" ödemeleri tarih sırasına göre baştan dağıtır; satır silinmez, toplam bakiye değişmez.');
+      r.bulgular.forEach(function (bulgu) {
+        const kutu = document.createElement('div');
+        kutu.className = 'onizleme';
+        const yazi = document.createElement('div');
+        yazi.className = 'ozet';
+        yazi.textContent = '⚠️ ' + bulgu.ad + ' — ' + fifoYazi(bulgu.acikTarih) + ' tarihli satır ' + bulgu.acikTutar.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₺ açık iken daha yeni tarihli ' + bulgu.ihlalSayisi + ' satıra ödeme yazılmış.';
+        const aks = document.createElement('div');
+        aks.className = 'aksiyon';
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'onay'; btn.textContent = '⟳ Yeniden Dengele';
+        btn.addEventListener('click', function () { fifoYenidenDengele(bulgu, btn, yazi); });
+        aks.appendChild(btn);
+        kutu.appendChild(yazi); kutu.appendChild(aks);
+        const zamanEl = b.div.querySelector('.zaman');
+        if (zamanEl) b.div.insertBefore(kutu, zamanEl); else b.div.appendChild(kutu);
+      });
+      akis.scrollTop = akis.scrollHeight;
+    } catch (e) { balonGuncelle(b, '❌ ' + e.message); }
+  }
+
+  async function fifoYenidenDengele(bulgu, btn, yaziEl) {
+    if (!window.confirm(bulgu.ad + ' için FIFO yeniden dengelensin mi?\n\nÖdemeler tarih sırasına göre baştan dağıtılacak. Satır silinmez; toplam bakiye değişmez.')) return;
+    btn.disabled = true; btn.textContent = '⏳ Dengeleniyor...';
+    try {
+      const r = await oturumluIstek({ action: 'cariYenidenDengele', cariId: bulgu.cariId });
+      if (!r.ok) { alert(r.hata || 'Yeniden dengelenemedi.'); btn.disabled = false; btn.textContent = '⟳ Yeniden Dengele'; return; }
+      yaziEl.className = 'ok';
+      yaziEl.textContent = '✅ ' + (r.mesaj || (bulgu.ad + ' yeniden dengelendi.'));
+      btn.remove();
+      gecmisYukle(true);
+    } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = '⟳ Yeniden Dengele'; }
+  }
+
   // ---------- BAŞLATMA ----------
   async function baslat() {
     const cfg = getCfg();
@@ -989,6 +1038,7 @@
     });
 
     $('yenileBtn').addEventListener('click', gecmisYenile);
+    $('fifoBtn').addEventListener('click', fifoKontrolCalistir);
     $('ayarBtn').addEventListener('click', function () { ayarAc(''); });
     $('ayarKaydetBtn').addEventListener('click', ayarKaydet);
     $('ayarKapatBtn').addEventListener('click', ayarKapat);
