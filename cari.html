@@ -21,6 +21,7 @@
   @media (max-width:820px) { .duzen { grid-template-columns:1fr; } }
   .kart { background:var(--panel); border:1px solid #222d34; border-radius:10px; padding:12px; }
   .kart h2 { font-size:14px; margin:0 0 8px; }
+  .kart-ust-satir { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
   .cari-liste { max-height:62vh; overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
   .cari-satir { display:flex; justify-content:space-between; gap:8px; width:100%; text-align:left; background:transparent; border:1px solid transparent; border-radius:8px; padding:8px; cursor:pointer; color:var(--text); }
   .cari-satir:hover { background:var(--card); }
@@ -107,9 +108,15 @@
     </div>
 
     <div class="kart" id="ekstreKart" style="display:none; margin-bottom:12px;">
-      <h2 id="ekstreBaslik">Ekstre</h2>
+      <div class="kart-ust-satir">
+        <h2 id="ekstreBaslik" style="margin:0;">Ekstre</h2>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn" id="ekstreGizleBtn" title="Ekstreyi daralt / aç">▾ Gizle</button>
+          <button type="button" class="btn" id="ekstreKapatBtn" title="Ekstreyi kapat">✕ Kapat</button>
+        </div>
+      </div>
       <div id="ekstreOzet" class="muted" style="margin-bottom:6px;"></div>
-      <div class="tablo-sar"><table id="ekstreTablo"></table></div>
+      <div class="tablo-sar" id="ekstreGovde"><table id="ekstreTablo"></table></div>
     </div>
 
     <div class="kart" id="odemeListeKart">
@@ -122,7 +129,7 @@
 <script>
 (function () {
   'use strict';
-  var durum = { sid: null, kullanici: null, cariler: [], secili: null, sonOnizleme: null, tutarKdv: 1.2 };
+  var durum = { sid: null, kullanici: null, cariler: [], secili: null, sonOnizleme: null, tutarKdv: 1.2, ekstreAcik: false, ekstreGizli: false, ekstreIstek: 0 };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -212,7 +219,11 @@
       sag.appendChild(el('div', c.bakiyeK < 0 ? 'tutar-neg' : 'tutar-poz', fmt(c.bakiye)));
       sag.appendChild(el('div', 'cari-alt', 'KDV dahil ' + fmt(c.brut)));
       b.appendChild(sol); b.appendChild(sag);
-      b.addEventListener('click', function () { cariSec(c.cariId); });
+      b.addEventListener('click', function () {
+        // Aynı cariye tekrar basınca ekstre kapanır (aç/kapa); başka cariye basınca onun ekstresi açılır
+        if (durum.ekstreAcik && durum.secili === c.cariId) ekstreKapat();
+        else cariSec(c.cariId);
+      });
       kap.appendChild(b);
     });
     var sel = $('inpCari');
@@ -264,16 +275,40 @@
     });
   }
 
+  function ekstreKapat() {
+    durum.ekstreAcik = false;
+    durum.ekstreIstek++; // uçuşta olan ekstre cevabı gelirse yok sayılsın
+    $('ekstreKart').style.display = 'none';
+    $('ekstreBaslik').textContent = '';
+    $('ekstreOzet').textContent = '';
+    $('ekstreTablo').textContent = '';
+    durum.secili = null;
+    $('inpCari').selectedIndex = 0;
+    seciliVurgula();
+  }
+
+  function ekstreGizleAc() {
+    durum.ekstreGizli = !durum.ekstreGizli;
+    $('ekstreGovde').style.display = durum.ekstreGizli ? 'none' : '';
+    $('ekstreGizleBtn').textContent = durum.ekstreGizli ? '▸ Göster' : '▾ Gizle';
+  }
+
   async function cariSec(cariId) {
     durum.secili = cariId;
     $('inpCari').value = cariId;
     seciliVurgula();
     // ekstre yalnızca kullanıcı seçtiğinde yüklenir (başlangıçta hiçbir cari açık gelmez)
+    durum.ekstreAcik = true;
+    durum.ekstreGizli = false;
+    $('ekstreGovde').style.display = '';
+    $('ekstreGizleBtn').textContent = '▾ Gizle';
+    var istekNo = ++durum.ekstreIstek;
     $('ekstreBaslik').textContent = '';
     $('ekstreOzet').textContent = '⏳ Ekstre yükleniyor...';
     $('ekstreTablo').textContent = '';
     $('ekstreKart').style.display = '';
     var r = await istek({ action: 'cariEkstre', cari: cariId });
+    if (istekNo !== durum.ekstreIstek || durum.secili !== cariId) return; // bu arada kapatıldı / başka cari seçildi
     if (!r.ok) { hataGoster('genelHata', r.hata || 'Ekstre alınamadı.'); return; }
     hataGoster('genelHata', '');
     $('ekstreBaslik').textContent = '📄 ' + r.ad + ' — Ekstre';
@@ -414,6 +449,8 @@
   }
 
   $('onizleBtn').addEventListener('click', onizle);
+  $('ekstreKapatBtn').addEventListener('click', ekstreKapat);
+  $('ekstreGizleBtn').addEventListener('click', ekstreGizleAc);
   $('yenileBtn').addEventListener('click', function () {
     $('yenileBtn').disabled = true;
     listeleriYukle()
