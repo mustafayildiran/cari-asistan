@@ -194,7 +194,8 @@
     hataGoster('genelHata', '');
     var r = await istek({ action: 'cariListe' });
     if (!r.ok) throw new Error(r.hata || 'Liste alınamadı.');
-    durum.kullanici = durum.kullanici; durum.tutarKdv = r.kdvOrani || 1.2;
+    durum.sonListe = r;
+    durum.tutarKdv = r.kdvOrani || 1.2;
     durum.cariler = r.tumCariler || [];
     $('ozetBilgi').textContent = 'Toplam alacak: ' + fmt(r.toplamBakiye);
     var kap = $('cariListe'); kap.textContent = '';
@@ -203,6 +204,7 @@
     liste.forEach(function (c) {
       var b = el('button', 'cari-satir' + (durum.secili === c.cariId ? ' secili' : ''));
       b.type = 'button';
+      b.setAttribute('data-cari-id', c.cariId);
       var sol = el('div');
       sol.appendChild(el('div', 'cari-ad', c.ad));
       sol.appendChild(el('div', 'cari-alt', c.acikAdet + ' açık teslimat' + (c.avans > 0 ? ' | Avans: ' + fmt(c.avans) : '')));
@@ -224,6 +226,7 @@
     if (durum.secili) sel.value = durum.secili;
     else if (onceki) sel.value = onceki;
     await odemeleriYukle();
+    return r;
   }
 
   async function odemeleriYukle() {
@@ -253,20 +256,31 @@
     });
   }
 
+  function seciliVurgula() {
+    document.querySelectorAll('#cariListe .cari-satir').forEach(function (b) {
+      var sec = b.getAttribute('data-cari-id') === durum.secili;
+      b.classList.toggle('secili', sec);
+      if (sec && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+    });
+  }
+
   async function cariSec(cariId) {
     durum.secili = cariId;
     $('inpCari').value = cariId;
-    document.querySelectorAll('.cari-satir').forEach(function (b) { b.classList.remove('secili'); });
+    seciliVurgula();
+    $('ekstreOzet').textContent = '⏳ Ekstre yükleniyor...';
+    $('ekstreKart').style.display = '';
     var r = await istek({ action: 'cariEkstre', cari: cariId });
     if (!r.ok) { hataGoster('genelHata', r.hata || 'Ekstre alınamadı.'); return; }
-    $('ekstreKart').style.display = '';
+    hataGoster('genelHata', '');
     $('ekstreBaslik').textContent = '📄 ' + r.ad + ' — Ekstre';
     $('ekstreOzet').textContent = 'Kalan bakiye (net): ' + fmt(r.bakiye) + (r.avans > 0 ? ' | Avans: ' + fmt(r.avans) : '');
     var t = $('ekstreTablo'); t.textContent = '';
     var hr = el('tr');
     ['Tarih', 'Tür', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'].forEach(function (h) { hr.appendChild(el('th', h.indexOf('Borç') >= 0 || h.indexOf('Alacak') >= 0 || h === 'Bakiye' ? 'sag' : null, h)); });
     t.appendChild(hr);
-    (r.satirlar || []).forEach(function (s) {
+    var satirlar = (r.satirlar || []).slice().reverse(); // en yeni üstte
+    satirlar.forEach(function (s) {
       var tr = el('tr');
       tr.appendChild(el('td', null, s.tarih));
       tr.appendChild(el('td', null, s.tur));
@@ -275,32 +289,6 @@
       tr.appendChild(el('td', 'sag', s.alacak ? fmt(s.alacak) : ''));
       tr.appendChild(el('td', 'sag', fmt(s.bakiye)));
       t.appendChild(tr);
-    });
-    $('cariListe').querySelectorAll('.cari-satir').forEach(function (b) { b.classList.remove('secili'); });
-    // seçili satırı işaretle (yeniden çizim)
-    listeleriYukleSirali();
-  }
-
-  async function listeleriYukleSirali() {
-    // sadece seçim vurgusunu güncelle (listeyi baştan çekmeden)
-    var r = await istek({ action: 'cariListe' });
-    if (!r.ok) return;
-    durum.tutarKdv = r.kdvOrani || 1.2;
-    durum.cariler = r.tumCariler || [];
-    $('ozetBilgi').textContent = 'Toplam alacak: ' + fmt(r.toplamBakiye);
-    var kap = $('cariListe'); kap.textContent = '';
-    (r.cariler || []).forEach(function (c) {
-      var b = el('button', 'cari-satir' + (durum.secili === c.cariId ? ' secili' : ''));
-      b.type = 'button';
-      var sol = el('div');
-      sol.appendChild(el('div', 'cari-ad', c.ad));
-      sol.appendChild(el('div', 'cari-alt', c.acikAdet + ' açık teslimat' + (c.avans > 0 ? ' | Avans: ' + fmt(c.avans) : '')));
-      var sag = el('div', 'sag');
-      sag.appendChild(el('div', c.bakiyeK < 0 ? 'tutar-neg' : 'tutar-poz', fmt(c.bakiye)));
-      sag.appendChild(el('div', 'cari-alt', 'KDV dahil ' + fmt(c.brut)));
-      b.appendChild(sol); b.appendChild(sag);
-      b.addEventListener('click', function () { cariSec(c.cariId); });
-      kap.appendChild(b);
     });
   }
 
@@ -385,8 +373,8 @@
       alan.appendChild(box);
       durum.sonOnizleme = null;
       $('inpTutar').value = ''; $('inpReferans').value = ''; $('inpAciklama').value = '';
-      if (durum.secili) await cariSec(durum.secili); else await listeleriYukle();
-      await odemeleriYukle();
+      await listeleriYukle();
+      if (durum.secili) await cariSec(durum.secili);
     } catch (e) {
       hataGoster('odemeHata', '❌ ' + e.message + ' (aynı istek tekrar denenebilir; çift kayıt oluşmaz)');
       onayBtn.disabled = false; iptalBtn.disabled = false;
@@ -411,18 +399,22 @@
     try {
       await giris();
       $('inpTarih').value = bugunIso();
-      await listeleriYukle();
-      if (durum.cariler.length && !durum.secili) {
-        var ilk = (document.querySelector('.cari-satir'));
-        // ilk cari seçili gelsin
-        var l = await istek({ action: 'cariListe' });
-        if (l.ok && l.cariler && l.cariler.length) await cariSec(l.cariler[0].cariId);
+      $('cariListe').textContent = '⏳ Yükleniyor...';
+      var l = await listeleriYukle(); // tek istek: liste + son ödemeler
+      if (l && l.cariler && l.cariler.length && !durum.secili) {
+        await cariSec(l.cariler[0].cariId);
       }
     } catch (e) { hataGoster('genelHata', '❌ ' + e.message); }
   }
 
   $('onizleBtn').addEventListener('click', onizle);
-  $('yenileBtn').addEventListener('click', function () { listeleriYukle().then(function () { if (durum.secili) cariSec(durum.secili); }).catch(function (e) { hataGoster('genelHata', e.message); }); });
+  $('yenileBtn').addEventListener('click', function () {
+    $('yenileBtn').disabled = true;
+    listeleriYukle()
+      .then(function () { if (durum.secili) return cariSec(durum.secili); })
+      .catch(function (e) { hataGoster('genelHata', e.message); })
+      .then(function () { $('yenileBtn').disabled = false; });
+  });
   $('inpCari').addEventListener('change', function () { if ($('inpCari').value) cariSec($('inpCari').value); });
   $('inpTutar').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); onizle(); } });
   basla();
