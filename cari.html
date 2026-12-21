@@ -22,6 +22,8 @@
   .kart { background:var(--panel); border:1px solid #222d34; border-radius:10px; padding:12px; }
   .kart h2 { font-size:14px; margin:0 0 8px; }
   .kart-ust-satir { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+  details.opsiyonel { margin:4px 0 8px; }
+  details.opsiyonel summary { cursor:pointer; color:var(--muted); font-size:12px; user-select:none; }
   .cari-liste { max-height:62vh; overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
   .cari-satir { display:flex; justify-content:space-between; gap:8px; width:100%; text-align:left; background:transparent; border:1px solid transparent; border-radius:8px; padding:8px; cursor:pointer; color:var(--text); }
   .cari-satir:hover { background:var(--card); }
@@ -85,23 +87,26 @@
           <input id="inpTutar" type="text" inputmode="decimal" autocomplete="off" placeholder="Örn: 1.000.000">
         </label>
       </div>
-      <div class="form-satir">
-        <label>Yöntem
-          <select id="inpYontem">
-            <option value="HAVALE">HAVALE</option>
-            <option value="EFT">EFT</option>
-            <option value="NAKIT">NAKİT</option>
-            <option value="CEK">ÇEK</option>
-            <option value="DIGER">DİĞER</option>
-          </select>
-        </label>
-        <label>Referans
-          <input id="inpReferans" type="text" maxlength="200" autocomplete="off" placeholder="Dekont / çek no">
-        </label>
-        <label>Açıklama
-          <input id="inpAciklama" type="text" maxlength="200" autocomplete="off" placeholder="Opsiyonel">
-        </label>
-      </div>
+      <details class="opsiyonel">
+        <summary>İsteğe bağlı: yöntem / referans / açıklama</summary>
+        <div class="form-satir" style="margin-top:8px;">
+          <label>Yöntem
+            <select id="inpYontem">
+              <option value="HAVALE">HAVALE</option>
+              <option value="EFT">EFT</option>
+              <option value="NAKIT">NAKİT</option>
+              <option value="CEK">ÇEK</option>
+              <option value="DIGER">DİĞER</option>
+            </select>
+          </label>
+          <label>Referans
+            <input id="inpReferans" type="text" maxlength="200" autocomplete="off" placeholder="Dekont / çek no">
+          </label>
+          <label>Açıklama
+            <input id="inpAciklama" type="text" maxlength="200" autocomplete="off" placeholder="Opsiyonel">
+          </label>
+        </div>
+      </details>
       <div class="hata" id="odemeHata"></div>
       <button type="button" class="btn ana" id="onizleBtn">🔍 Önizle</button>
       <div id="onizlemeAlan"></div>
@@ -245,11 +250,10 @@
     if (!r.ok) return;
     var t = $('odemeTablo'); t.textContent = '';
     var hr = el('tr');
-    ['No', 'Tarih', 'Cari', 'Tutar', 'Yöntem', 'Ref', ''].forEach(function (h) { hr.appendChild(el('th', null, h)); });
+    ['Tarih', 'Cari', 'Tutar', 'Yöntem', 'Referans', ''].forEach(function (h) { hr.appendChild(el('th', null, h)); });
     t.appendChild(hr);
     (r.odemeler || []).forEach(function (o) {
       var tr = el('tr', o.iptal ? 'silik' : '');
-      tr.appendChild(el('td', null, o.odemeId));
       tr.appendChild(el('td', null, o.tarih));
       tr.appendChild(el('td', null, o.ad));
       tr.appendChild(el('td', 'sag', fmt(o.tutar)));
@@ -358,7 +362,7 @@
         tr.appendChild(el('td', 'sag', fmt(x.teslimatTutar)));
         tr.appendChild(el('td', 'sag', fmt(x.dusen)));
         tr.appendChild(el('td', 'sag', fmt(x.kalan)));
-        tr.appendChild(el('td', null, (x.yontem === 'AVANS' ? 'Avans' : 'FIFO') + ' ' + (x.etkinTarih || '')));
+        tr.appendChild(el('td', null, x.yontem === 'AVANS' ? 'Avans' : 'FIFO'));
         t.appendChild(tr);
       });
       sar.appendChild(t); box.appendChild(sar);
@@ -409,8 +413,8 @@
       hataGoster('odemeHata', '');
       var alan = $('onizlemeAlan'); alan.textContent = '';
       var box = el('div', 'onizleme');
-      box.appendChild(el('div', 'ok', r.mesaj || ('✅ Kaydedildi: ' + r.odemeId)));
-      box.appendChild(el('div', 'muted', 'Ödeme No: ' + r.odemeId + ' | Cari bakiyesi (net): ' + fmt(r.bakiye) + ' | Avans: ' + fmt(r.toplamAvans || 0)));
+      box.appendChild(el('div', 'ok', r.mesaj || '✅ Ödeme kaydedildi.'));
+      box.appendChild(el('div', 'muted', 'Cari bakiyesi (net): ' + fmt(r.bakiye) + ' | Avans: ' + fmt(r.toplamAvans || 0)));
       alan.appendChild(box);
       durum.sonOnizleme = null;
       $('inpTutar').value = ''; $('inpReferans').value = ''; $('inpAciklama').value = '';
@@ -427,7 +431,7 @@
     if (neden === null) return;
     neden = neden.trim();
     if (!neden) { window.alert('İptal nedeni zorunlu.'); return; }
-    if (!window.confirm(o.odemeId + ' / ' + fmt(o.tutar) + ' iptal edilecek. Emin misiniz?')) return;
+    if (!window.confirm(o.tarih + ' tarihli ' + fmt(o.tutar) + ' ödeme iptal edilecek. Emin misiniz?')) return;
     try {
       var r = await istek({ action: 'cariOdemeIptal', odemeId: o.odemeId, neden: neden });
       if (!r.ok) { window.alert(r.hata || 'İptal edilemedi.'); return; }
